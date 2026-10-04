@@ -1,0 +1,88 @@
+/* Client-agnostic view stream. Socket messages, each one a proto_frame
+ * with PROTO_VIEW_MAGIC followed by the payload named here.
+ *
+ * Comm sends the same information to a text client, a GUI client, the
+ * small agent client, and agent/run. Fog of war has already been
+ * applied: a hidden unit is absent, not flagged. A graphic hint is
+ * optional. The client decides how to draw. No art and no textures
+ * travel in this stream.
+ *
+ * A command's action_id must be one of the ids from the latest ACTIONS
+ * message. Comm checks that, and checks the framing, before the slot
+ * is written to the action queue. Flood refusal is comm's job; the
+ * schema only names the reject reason.
+ */
+
+#ifndef PROTOCOL_VIEW_H
+#define PROTOCOL_VIEW_H
+
+#include "map/map.h"
+#include "queue/queue.h"
+
+#define PROTO_VIEW_MAGIC PROTO_FOURCC('V', 'E', 'W', '1')
+
+#define PROTO_VIEW_MAX_CELLS 256u
+#define PROTO_VIEW_MAX_OBJECTS 128u
+#define PROTO_VIEW_MAX_ACTIONS 64u
+
+enum proto_view_type {
+	PROTO_VIEW_HELLO = 1,
+	PROTO_VIEW_SNAPSHOT = 2,
+	PROTO_VIEW_ACTIONS = 3,
+	PROTO_VIEW_HINT = 4,
+	PROTO_VIEW_COMMAND = 5,
+	PROTO_VIEW_REJECT = 6
+};
+
+enum proto_view_flags {
+	PROTO_VIEW_MORE = 1u << 0 /* another snapshot follows */
+};
+
+enum proto_view_reject {
+	PROTO_VIEW_REJECT_BAD_TOKEN = 1,
+	PROTO_VIEW_REJECT_NOT_ALLOWED = 2,
+	PROTO_VIEW_REJECT_FLOOD = 3,
+	PROTO_VIEW_REJECT_BAD_FIELD = 4,
+	PROTO_VIEW_REJECT_QUEUE_FULL = 5
+};
+
+typedef struct proto_view_hello {
+	proto_token token;
+	uint64_t game_id;
+} proto_view_hello;
+
+/* cell_count proto_map_cell records follow, then object_count
+ * proto_map_object records. Counts stay within the MAX_ constants.
+ * PROTO_VIEW_MORE means the view continues in the next snapshot.
+ */
+typedef struct proto_view_snapshot {
+	uint64_t generation;
+	uint32_t shard_id;
+	uint32_t flags;
+	uint32_t cell_count;
+	uint32_t object_count;
+} proto_view_snapshot;
+
+/* count uint16_t action ids follow, then pad to 4 bytes. */
+typedef struct proto_view_actions {
+	uint32_t count;
+	uint32_t reserved;
+} proto_view_actions;
+
+typedef struct proto_view_hint {
+	uint32_t hint_id;
+	uint32_t reserved;
+} proto_view_hint;
+
+/* Client sends seq as 0. Comm assigns seq when it queues the slot. */
+typedef struct proto_view_command {
+	proto_action action;
+} proto_view_command;
+
+typedef struct proto_view_rejection {
+	uint16_t reason; /* proto_view_reject */
+	uint16_t reserved;
+	uint32_t action_id;
+} proto_view_rejection;
+
+#endif
