@@ -4,6 +4,5 @@
 - view/ is bound by docs/architecture/view-context.md. Read it before changing view.h.
 - docs/architecture/view-schema.md is the field card, once it exists. view.h remains the layout.
 - auth/, handoff/, lock/, log/, map/, mind/, queue/, and schedule/ have no anchor yet. Do not invent one in a header.
-- docs/narrative and docs/philosophy are background. Do not implement from them.
 - Do not reopen an item marked [rejected] unless the header contradicts it.
 - Implementation lands on the code branch. Architecture anchors land on the docs branch.
