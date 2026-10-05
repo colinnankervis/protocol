@@ -1,0 +1,55 @@
+# View schema
+
+Source of truth is `view/view.h`. This file names the fields that header already has. It does not redefine those structs.
+
+## Frame
+
+A socket message is a `proto_frame` (`common.h`) with magic `PROTO_VIEW_MAGIC` (`VEW1`), then the payload for `proto_view_type`.
+
+## Constants
+
+- `PROTO_VIEW_MAX_CELLS` 256
+- `PROTO_VIEW_MAX_OBJECTS` 128
+- `PROTO_VIEW_MAX_ACTIONS` 64
+
+## Types
+
+`proto_view_type`
+
+- `PROTO_VIEW_HELLO` 1
+- `PROTO_VIEW_SNAPSHOT` 2
+- `PROTO_VIEW_ACTIONS` 3
+- `PROTO_VIEW_HINT` 4
+- `PROTO_VIEW_COMMAND` 5
+- `PROTO_VIEW_REJECT` 6
+
+`proto_view_flags`
+
+- `PROTO_VIEW_MORE` `1u << 0` — another snapshot follows
+
+`proto_view_reject`
+
+- `PROTO_VIEW_REJECT_BAD_TOKEN` 1
+- `PROTO_VIEW_REJECT_NOT_ALLOWED` 2
+- `PROTO_VIEW_REJECT_FLOOD` 3
+- `PROTO_VIEW_REJECT_BAD_FIELD` 4
+- `PROTO_VIEW_REJECT_QUEUE_FULL` 5
+
+## Records
+
+Named in `view/view.h`. Layout is that header.
+
+- `proto_view_hello`: `token` (`proto_token`), `game_id`
+- `proto_view_snapshot`: `generation`, `shard_id`, `flags`, `cell_count`, `object_count`. Followed by `cell_count` `proto_map_cell` records, then `object_count` `proto_map_object` records. Counts stay within the MAX_ constants. `PROTO_VIEW_MORE` means the view continues in the next snapshot.
+- `proto_view_actions`: `count`, `reserved`. Followed by `count` `uint16_t` action ids, then pad to 4 bytes.
+- `proto_view_hint`: `hint_id`, `reserved`
+- `proto_view_command`: `action` (`proto_action`). The client sends `seq` as 0. Comm assigns `seq` when it queues the slot.
+- `proto_view_rejection`: `reason` (`proto_view_reject`), `reserved`, `action_id`
+
+`proto_action` is defined in `queue/queue.h`: `seq`, `actor_id`, `action_id`, `reserved0`, `reserved1`, `x`, `y`, `target_id`. Not redefined here. A command `action_id` must be one of the ids from the latest ACTIONS message.
+
+## Absent from the header
+
+- [open] REMEMBERED. No knowledge state and no `as_of` field on the snapshot or on `proto_map_cell`. Fog is omission: a hidden unit is absent, not flagged.
+- [open] Action-result lifecycle. The header has REJECT only. No queued, started, completed, failed, or interrupted record.
+- [open] Events. No message type and no event record.
