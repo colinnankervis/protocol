@@ -1,0 +1,62 @@
+# View protocol test
+
+Header-only suite. Includes `view/view.h`, `map/map.h`, `queue/queue.h`, and `common.h`. Builds byte images itself. No socket, no comm process, no sim, no client. `view.h` remains the layout. This file does not redefine those structs.
+
+A case fails if a named field moves, a trailing record is ordered wrong, or an admission rule already in the header is dropped. Open items are not cases.
+
+## Fixture
+
+Little-endian. Natural alignment. One buffer per message.
+
+- `proto_frame`, magic `PROTO_VIEW_MAGIC` (`VEW1`), then one payload
+- `proto_view_hello`: `proto_token`, `game_id`
+- `proto_view_actions`: one action id, then that `uint16_t`, then pad to 4 bytes
+- `proto_view_snapshot`: `generation`, `shard_id`, `flags`, `cell_count` 1, `object_count` 1, then one `proto_map_cell`, then one `proto_map_object`
+- a second snapshot, same `generation`, `PROTO_VIEW_MORE` set on the first
+- `proto_view_command`: `proto_action.seq` 0, `action_id` from the ACTIONS image, `actor_id`, `x`, `y`, `target_id`
+- one command whose `action_id` is not in that ACTIONS image
+- one `proto_view_hint`: `hint_id` only
+- a `proto_action_queue` filled to `PROTO_QUEUE_CAP`
+
+Counts stay inside `PROTO_VIEW_MAX_CELLS` (256), `PROTO_VIEW_MAX_OBJECTS` (128), and `PROTO_VIEW_MAX_ACTIONS` (64), except the bad-field cases.
+
+## Cases
+
+Layout
+
+- `sizeof` and offset of `proto_frame`, `proto_view_hello`, `proto_view_snapshot`, `proto_view_actions`, `proto_view_hint`, `proto_view_command`, `proto_view_rejection`, `proto_map_cell`, `proto_map_object`, `proto_action`
+- multi-byte fields little-endian
+- ACTIONS trailing ids pad to 4 bytes
+- snapshot trailing order is cells, then objects
+
+Admission
+
+- frame magic, version, type, and `nbytes` match the payload
+- `cell_count` above `PROTO_VIEW_MAX_CELLS`, `object_count` above `PROTO_VIEW_MAX_OBJECTS`, or `count` above `PROTO_VIEW_MAX_ACTIONS` is `PROTO_VIEW_REJECT_BAD_FIELD`
+- a command `action_id` not in the latest ACTIONS image is `PROTO_VIEW_REJECT_NOT_ALLOWED` and does not occupy a slot
+- client `seq` is 0; the stand-in assigns `seq` when it writes the slot
+- the written slot keeps `actor_id`, `action_id`, `x`, `y`, `target_id`
+- the 257th command increments `dropped` and the reason is `PROTO_VIEW_REJECT_QUEUE_FULL`
+- `PROTO_VIEW_MORE` is the only flag; both snapshots of a continued view share `generation` and apply as one unit or not at all
+- a hidden object is absent from the snapshot, not present with a flag
+- `hint_id` changes no field the command is allowed to carry
+
+Reject reasons the header already names, and only those: `BAD_TOKEN`, `NOT_ALLOWED`, `FLOOD`, `BAD_FIELD`, `QUEUE_FULL`.
+
+## Absent
+
+Do not encode these. They are not in `view.h`.
+
+- [open] REMEMBERED, and any `as_of` field
+- [open] an action-result record past `proto_view_rejection` (queued, started, completed, failed, interrupted)
+- [open] an event message
+
+Add a case only after the field lands in the header.
+
+## Out of scope
+
+- server, client, and agent processes
+- sockets and transports
+- how comm builds the view
+- palette, brick size, compression
+- whether a revision is a presentation epoch or a sim tick
