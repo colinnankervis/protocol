@@ -54,16 +54,16 @@ catalog id of the port the daemon already owns.
 The client learns its account id from that record.
 
 An agent session may be marked non-expiring. The login message is
-the same. How a null expiry is written into `token.expires_unix` is
-not chosen.
+the same. A non-expiring row, or a row with no expiry, closes the
+socket. No sentinel is written into `token.expires_unix`.
 
 The hash
 --------
 
-The hash algorithm is not chosen. `bootstrap-game.sql` says so.
-PHP and the communication daemon use the same fast hash of the raw
-key. That hash is not `password_hash`. `password_hash` stays on the
-website password.
+The hash is SHA-256 of the 32 raw key bytes, stored as 64 lowercase
+hex characters. There is no salt. PHP and the communication daemon
+use that hash. It is not `password_hash`. `password_hash` stays on
+the website password.
 
 Both outcomes are logged in the communication log.
 
