@@ -14,18 +14,32 @@ gate, not the authorization.
 Opcodes
 -------
 
-Create, destroy, start, stop, restart. Application admin only. The
-daemon re-checks the role in `core` and the catalog state before it
-acts. Byte layout is left to implementation. The constraints are not.
+`create`, `start`, `stop`, `restart`, `delete`. These are the catalog
+opcode strings. On the wire they are `proto_control_opcode` in
+`control/control.h`: create 1, start 2, stop 3, restart 4, delete 5.
+Application admin only. The daemon re-checks the role in `core` and
+the catalog state before it acts.
 
-A login hint cannot parse as one of these opcodes. Start cannot parse
-as destroy. Destroy runs only from a row already marked
-destroy-requested, and it is the only path that drops a database.
+A message is a `proto_frame` with magic `PROTO_CONTROL_MAGIC`
+(`CTL1`), version `PROTO_LAYOUT_VERSION`, and `nbytes` set to the
+size of one `proto_control`. The payload follows the frame. A login
+hint is a raw game key on the communication port. It does not open
+with this magic, so it cannot parse as one of these opcodes. Start
+cannot parse as delete. `delete` is the teardown request. The master
+writes `destroy-requested` and only then drops the database. That is
+the only drop.
 
-Create carries the pending game name, database name, config name, and
-host id. The master on that host resolves the config and spawns. PHP
-inserts the pending row and waits on status. PHP does not advance
-the row.
+Every payload carries the catalog id and the shared key. The key is
+32 bytes on the wire, compared in full. The files store those bytes
+as 64 hex characters. The master reads `/etc/gamed/control.key` and
+refuses control messages while that value is absent. PHP reads the
+same value from the `[control]` section of its gameweb credential
+file. The operator writes both when the cluster is stood up. The
+key is not a session token, not a game login key, and not a
+password hash. Create also
+carries the game name, database name, config name, and host id.
+The other opcodes send those lengths as 0. The master reads those
+names from the catalog row. PHP inserts the pending row and waits
+on status. PHP does not advance the row.
 
-This file is the constraint list. Enumeration belongs to the
-implementation that ties this repository to the master daemon.
+This file is the constraint list. The record is `control/control.h`.

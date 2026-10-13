@@ -1,13 +1,15 @@
 Log schemas
 ===========
 
-Four streams. They do not share a table.
+Four streams. They do not share a table. The operator audit is the
+master log. There is no second master-log table.
 
-Master log
-----------
+Operator audit
+--------------
 
-System events in `core`. Start, stop, spawn, failure. Written by the
-master daemon.
+System events in `core`. Start, stop, spawn, failure, DDL, and
+signals. The master daemon writes those. PHP writes a row for DML it
+committed. No password, token, or hash.
 
 Communication log
 -----------------
@@ -29,12 +31,5 @@ Agent log
 Agent tasks in the game database. Written by the AI agent daemon's
 logging thread.
 
-Operator audit
---------------
-
-Separate from all four. In `core`. PHP writes it for DML it
-committed. The daemon writes it for DDL and signals. No password,
-token, or hash.
-
-This file names the streams. Column lists wait on schema.md in the
+This file names the streams. Column lists are in schema.md in the
 historian repository.
