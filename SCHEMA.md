@@ -18,6 +18,7 @@ written to match these fields, for both SQLite and MySQL.
 | `view/` | comm sends the stream; the client or agent/run sends commands | text, gui, the small agent client, agent/run |
 | `auth/` | historian | master and comm, and only as a token |
 | `handoff/` | historian for a join; master for a shard crossing | master, then comm |
+| `login/` | the client or an agent thread, on the communication port | the communication daemon |
 | `log/` | any process, as an insert | historian readers |
 | `lock/` | the lock process | sim, comm, the map process |
 | `mind/` | agent/train publishes; historian stores the bytes | agent/run installs one by id |
