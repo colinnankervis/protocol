@@ -46,6 +46,11 @@ enum proto_view_reject {
 	PROTO_VIEW_REJECT_QUEUE_FULL = 5
 };
 
+/* Comm sends this after it accepts the login key. The client does
+ * not send it, and this record is not the first message on the
+ * port. token.bytes are zero. The fill is docs/architecture/login.md.
+ * The login frame is login/login.h.
+ */
 typedef struct proto_view_hello {
 	proto_token token;
 	uint64_t game_id;

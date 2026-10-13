@@ -39,7 +39,7 @@ A socket message is a `proto_frame` (`common.h`) with magic `PROTO_VIEW_MAGIC` (
 
 Named in `view/view.h`. Layout is that header.
 
-- `proto_view_hello`: `token` (`proto_token`), `game_id`
+- `proto_view_hello`: `token` (`proto_token`), `game_id`. Comm sends this after the login frame is accepted. The client does not send it. The fill is login.md. The layout is not redefined here.
 - `proto_view_snapshot`: `generation`, `shard_id`, `flags`, `cell_count`, `object_count`. Followed by `cell_count` `proto_map_cell` records, then `object_count` `proto_map_object` records. Counts stay within the MAX_ constants. `PROTO_VIEW_MORE` means the view continues in the next snapshot.
 - `proto_view_actions`: `count`, `reserved`. Followed by `count` `uint16_t` action ids, then pad to 4 bytes.
 - `proto_view_hint`: `hint_id`, `reserved`

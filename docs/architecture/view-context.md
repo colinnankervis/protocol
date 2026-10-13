@@ -52,6 +52,7 @@ Comm publishes one observation-and-action stream. A text client, a GUI client, t
 
 ## Interfaces and invariants
 
+- The client's first message is the login frame in login/login.h, not HELLO. On success comm speaks first and sends HELLO. The fill of that record is login.md. HELLO is not a place the client names its account, its kind, or its game.
 - Stream: proto_frame with PROTO_VIEW_MAGIC. Types: HELLO, SNAPSHOT, ACTIONS, HINT, COMMAND, REJECT.
 - Snapshot carries generation, shard_id, proto_map_cell records, and proto_map_object records. PROTO_VIEW_MORE continues one observation. Counts stay within PROTO_VIEW_MAX_CELLS and PROTO_VIEW_MAX_OBJECTS.
 - ACTIONS advertises the action ids the next command may use. A command action_id must be one of those ids.
