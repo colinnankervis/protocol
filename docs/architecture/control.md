@@ -43,3 +43,12 @@ names from the catalog row. PHP inserts the pending row and waits
 on status. PHP does not advance the row.
 
 This file is the constraint list. The record is `control/control.h`.
+
+
+Not this region
+---------------
+
+The simulation and communication pair share a control memfd. That
+region is `region/region.h`, described in
+`docs/architecture/control-region.md`. It is not a `CTL1` frame
+and it is not `control/control.h`.

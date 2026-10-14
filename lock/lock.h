@@ -1,11 +1,20 @@
-/* Binding of one map chunk to one lock in the lock process's pool.
+/* Claim table for the store-push lock pool.
  *
- * The lock process creates a pool of operating-system mutexes and
- * semaphores and reuses them. Callers do not see the operating-system
- * handle. They see pool_index. Sim asks for PROTO_LOCK_EXCLUSIVE on a
- * chunk it will edit. Comm asks for PROTO_LOCK_SHARED on a chunk it
- * will read. The claim table is the schema. The pool lives in the
- * lock process.
+ * The pool is a fixed set of process-shared locks in the control
+ * memfd. The simulation initializes the pool once. A caller sees
+ * pool_index. The pool is only as large as the pushes in flight.
+ * The map manager, a thread inside the simulation, checks a slot
+ * out, holds PROTO_LOCK_EXCLUSIVE for one chunk while it pushes the
+ * cache to the store, and returns the slot when DIRTY is cleared.
+ *
+ * PROTO_LOCK_SHARED is not how the communication daemon reads the
+ * cache. That read uses proto_map_chunk.generation. The ready word,
+ * the action queue, and one rwlock per map slot are
+ * proto_control_region in region/region.h. They are not rows in
+ * this table. This claim table is not a member of that struct.
+ *
+ * There is no lock process. The lock manager is the API both
+ * children include. docs/architecture/control-region.md.
  */
 
 #ifndef PROTOCOL_LOCK_H

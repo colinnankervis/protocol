@@ -1,20 +1,28 @@
 /* Map chunk. The cache image and the store image are this layout.
  *
- * Sim is the only writer of cells and objects, in the cache on the
- * fast SSD. Comm reads the cache. The map controller, holding the
- * chunk's exclusive lock, pushes a finished cache image to the store
- * on the large disk and clears DIRTY. valid_through_unix_ns is the
- * time that store image is valid through. Rsync replicates only the
- * store, on this host or a foreign host. The live cache is never
- * rsynced, so a receiver cannot map a torn write. The lock manager
- * and the map controller may be one process or two. The lock covers
- * the push. It does not have to be held for the rsync. There is no
- * second replication message. A chunk is the lock granule and the
- * cache granule.
+ * The simulation is the only writer of cells and objects. The
+ * communication daemon reads the cache. It copies a chunk when
+ * generation is the same at the start of the copy and at the end.
+ * It does not take the chunk lock to build a view.
  *
- * Fog of war is not a field. Hidden units are omitted by comm when it
- * builds a view. An admin tool on the host may map this layout. A
- * player client does not.
+ * The map manager is a thread inside the simulation. Holding the
+ * chunk's exclusive lock, it pushes a finished cache image to the
+ * store and clears DIRTY. valid_through_unix_ns is the time that
+ * store image is valid through. The pair reaches ready without that
+ * thread. Rsync replicates only the store. The live cache is never
+ * rsynced, so a receiver cannot map a torn write. The exclusive lock
+ * covers the push. It does not cover the rsync. There is no second
+ * replication message. A chunk is the lock granule and the cache
+ * granule.
+ *
+ * The map's rwlock is proto_control_map_slot.lock in
+ * region/region.h. The simulation initializes it. The lock manager
+ * is that API. There is no map process and no lock process.
+ * docs/architecture/control-region.md.
+ *
+ * Fog of war is not a field. Hidden units are omitted by the
+ * communication daemon when it builds a view. An admin tool on the
+ * simulation host may map this layout. A player client does not.
  */
 
 #ifndef PROTOCOL_MAP_H

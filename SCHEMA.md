@@ -12,8 +12,10 @@ written to match these fields, for both SQLite and MySQL.
 
 | Schema | Writers | Readers |
 |---|---|---|
-| `map/` | sim edits the cache; the map controller commits it to the store under the chunk lock; rsync copies only the store | comm, the map controller, other shards, a host-local admin tool |
 | `queue/` | the session's comm thread | sim |
+| `region/` | the simulation initializes the control memfd and publishes ready and the map sizes | the communication daemon reads the region and writes the session queue |
+| `map/` | the simulation writes the cache image in the map memfd | the communication daemon reads it; a host-local admin tool may map it |
+| `lock/` | the simulation initializes the store-push claim table and is the only process that claims a slot | the communication daemon includes the layout and does not claim a slot to read |
 | `schedule/` | sim | the log, as the kind of an event sim already ran |
 | `view/` | comm sends the stream; the client or agent/run sends commands | text, gui, the small agent client, agent/run |
 | `auth/` | historian | master and comm, and only as a token |
@@ -21,12 +23,18 @@ written to match these fields, for both SQLite and MySQL.
 | `control/` | PHP, on the master listener | the master daemon |
 | `login/` | the client or an agent thread, on the communication port | the communication daemon |
 | `log/` | any process, as an insert | historian readers |
-| `lock/` | the lock process | sim, comm, the map process |
 | `mind/` | agent/train publishes; historian stores the bytes | agent/run installs one by id |
 
-`lock/` and `mind/` are here because those records cross a process.
-The lock pool is a process sim and comm both call. Minds, cultures,
-and genomes move between train, the historian, and run.
+`mind/` is here because those records cross a process.
+Minds, cultures, and genomes move between train, the historian, and run.
+
+`region/` is the control memfd, `region/region.h`. The simulation
+initializes it and publishes ready. The communication daemon reads
+it and writes `session[0].queue`. `map/` is the map memfd image.
+`lock/` is the later store-push claim table and is not a member of
+`region.h`. There is no map process and no lock process. The control
+memfd is not the `control/` listener record.
+`docs/architecture/control-region.md` describes the region.
 
 A player client never maps the game. The admin tool is the exception,
 and only on the simulation host. Graphic hints are an id. Drawing is

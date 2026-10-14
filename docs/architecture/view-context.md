@@ -12,7 +12,8 @@ Comm publishes one observation-and-action stream. A text client, a GUI client, t
 - A published revision is one coherent observation. Deltas apply against the last revision the client acknowledged, as one atomic set. A presentation revision is not a simulation tick.
 - A cell and an object are different addresses. Dig-here does not follow a creature. Attack-this-object does not name a former cell.
 - Pick is client-local against the last applied observation. The command names a semantic target: cell, region, object, or direction. Hover does not cross the wire.
-- A command is an intent. Comm checks framing, token, that action_id is in the latest ACTIONS message, that the target is in the observer's knowledge under that action's rule, and rate. Comm then writes one slot on that session's action queue. Sim checks reach, resources, and existence at execution. Queued is not happened.
+- A command is an intent. Comm checks framing, token, that action_id is in the latest ACTIONS message, that the target is in the observer's knowledge under that action's rule, and rate. Comm then writes one slot on that session's action queue in the control memfd. Sim checks reach, resources, and existence at execution. Queued is not happened. control-region.md.
+- Comm reads a map chunk from the map memfd when `proto_map_chunk.generation` is stable across the copy. It does not take the chunk lock to build a snapshot.
 - Effects travel on later snapshots, object updates, and events. A result record correlates a request only. No private sim reason on the result.
 - Request ids are deduplicated so a retry does not enqueue twice.
 - Subscription may narrow the perceivable set. It cannot widen it.
@@ -24,7 +25,7 @@ Comm publishes one observation-and-action stream. A text client, a GUI client, t
 ## Constraints
 
 - Same name in another repository is the implementation, not a second definition.
-- Comm is the only writer of the session action queue. Sim is the only reader.
+- Comm is the only writer of the session action queue. Sim is the only reader. The queue lives in the control memfd.
 - A player client never maps the game. The admin tool is the exception, and only on the simulation host.
 - Hidden units are absent, not flagged.
 - Kinds and affordances must match what the observer is allowed to notice. A concealed door is the appearance class of a wall, with no open, until detection says otherwise.
@@ -57,7 +58,7 @@ Comm publishes one observation-and-action stream. A text client, a GUI client, t
 - Snapshot carries generation, shard_id, proto_map_cell records, and proto_map_object records. PROTO_VIEW_MORE continues one observation. Counts stay within PROTO_VIEW_MAX_CELLS and PROTO_VIEW_MAX_OBJECTS.
 - ACTIONS advertises the action ids the next command may use. A command action_id must be one of those ids.
 - COMMAND is a proto_action. The client sends seq as 0. Comm assigns seq when it queues the slot. Fields: actor_id, action_id, x, y, target_id.
-- Queue: proto_action_queue, per session, capacity PROTO_QUEUE_CAP. A full queue increments dropped and comm refuses with PROTO_VIEW_REJECT_QUEUE_FULL.
+- Queue: proto_action_queue, per session, capacity PROTO_QUEUE_CAP. This version has one, at proto_control_region.session[0].queue. control-region.md. A full queue increments dropped and comm refuses with PROTO_VIEW_REJECT_QUEUE_FULL.
 - Invariant: for equivalent actors and observation contexts, every client receives the same perceivable cells, the same object ids the observer may know, the same events, and the same action set. Subscription size and hints may differ. Nothing else may.
 - Invariant: a revision is applied entirely or not at all.
 - Invariant: a target is legal only if it exists in the observer's view under that action's knowledge rule.

@@ -46,7 +46,7 @@ Named in `view/view.h`. Layout is that header.
 - `proto_view_command`: `action` (`proto_action`). The client sends `seq` as 0. Comm assigns `seq` when it queues the slot.
 - `proto_view_rejection`: `reason` (`proto_view_reject`), `reserved`, `action_id`
 
-`proto_action` is defined in `queue/queue.h`: `seq`, `actor_id`, `action_id`, `reserved0`, `reserved1`, `x`, `y`, `target_id`. Not redefined here. A command `action_id` must be one of the ids from the latest ACTIONS message.
+`proto_action` is defined in `queue/queue.h`: `seq`, `actor_id`, `action_id`, `reserved0`, `reserved1`, `x`, `y`, `target_id`. Not redefined here. A command `action_id` must be one of the ids from the latest ACTIONS message. The per-session queue that holds the action is `proto_control_region.session[0].queue` in the control memfd (`control-region.md`). This version has one session.
 
 ## Absent from the header
 

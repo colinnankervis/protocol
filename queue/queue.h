@@ -1,9 +1,12 @@
-/* Per-session action queue in shared memory.
+/* Per-session action queue in the control memfd.
  *
  * The comm thread for that session is the only writer. Sim is the only
- * reader. This is comm's only write into shared memory. Comm validates
- * the command before it takes a slot. A full queue increments dropped
- * and the command is refused. Sim pulls a slot and performs it.
+ * reader. This is comm's only data write into that region. Comm
+ * validates the command before it takes a slot. A full queue increments
+ * dropped and the command is refused. Sim pulls a slot and performs it.
+ * In the control memfd this queue is proto_control_region.session[0].queue
+ * in region/region.h. This version has one session.
+ * docs/architecture/control-region.md.
  */
 
 #ifndef PROTOCOL_QUEUE_H
