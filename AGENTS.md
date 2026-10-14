@@ -11,8 +11,9 @@
 - queue/ is the per-session action queue. The slot layout is queue.h. In this version it is proto_control_region.session[0].queue. The rules are view-context.md and control-region.md.
 - auth/, handoff/, log/, mind/, and schedule/ have no anchor yet. Do not invent one in a header.
 - Do not reopen an item marked [rejected] unless the header contradicts it.
+
 ## Branch rules
-- Grok Build CLI sessions work only on the `code` branch (or feature branches off it).
-- Never switch to, check out, or write on the `docs` branch.
-- Update documentation, AGENTS.md, and other markdown files in the `code` branch alongside the code.
-- The `docs` branch is for Grok.com web UI sessions. It is periodically overwritten from the current milestone state of the code side so web sessions see up-to-date results. Do not treat `docs` as a place for ongoing implementation work.
+
+- Work on `code`. That branch is the source of truth for the programs and the notes. Update markdown there.
+- `docs` is for the grok.com web UI. A discussion there may add a new context file. Bring that new file to `main`, then into `code`. Do not take any other change from `docs`.
+- Overwrite `docs` from `main` after `code` is merged. Do not merge `docs` into `main` or `code`.
