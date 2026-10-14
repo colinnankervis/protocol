@@ -14,8 +14,10 @@ After the game config is resolved and before either child is spawned,
 the master creates anonymous `O_CLOEXEC` memfds. One is the control
 region. One more exists for each map the config names, in that order.
 The master reads the map list far enough to open those descriptors.
-The syntax of that list is not in this repository. The order of the
-names is the order of the descriptors.
+Each map is one `map_location=` line. The path is relative to the
+directory of the config file. The master reads the line with its
+`key=value` reader. The order of the lines is the order of the
+descriptors.
 
 The control memfd is fd 4. The master creates it at
 `sizeof(struct proto_control_region)` bytes. Map memfds start at
@@ -154,9 +156,9 @@ Rejected
 Open
 ----
 
-- The syntax of the map list in the game config. Order is the
-  descriptor order. This version holds at most 8 maps named at
-  spawn.
+- This version holds at most 8 maps named at spawn. The server
+  passes one of them: the listener is fd 6, so the map memfd is
+  fd 5.
 - The map thread and the claim pool are specified. They are not
   required for a pair to become ready, and the claim pool is not
   in `region.h`.
