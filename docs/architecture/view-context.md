@@ -54,11 +54,12 @@ Comm publishes one observation-and-action stream. A text client, a GUI client, t
 ## Interfaces and invariants
 
 - The client's first message is the login frame in login/login.h, not HELLO. On success comm speaks first and sends HELLO. The fill of that record is login.md. HELLO is not a place the client names its account, its kind, or its game.
-- Stream: proto_frame with PROTO_VIEW_MAGIC. Types: HELLO, SNAPSHOT, ACTIONS, HINT, COMMAND, REJECT.
-- Snapshot carries generation, shard_id, proto_map_cell records, and proto_map_object records. PROTO_VIEW_MORE continues one observation. Counts stay within PROTO_VIEW_MAX_CELLS and PROTO_VIEW_MAX_OBJECTS.
-- ACTIONS advertises the action ids the next command may use. A command action_id must be one of those ids.
-- COMMAND is a proto_action. The client sends seq as 0. Comm assigns seq when it queues the slot. Fields: actor_id, action_id, x, y, target_id.
-- Queue: proto_action_queue, per session, capacity PROTO_QUEUE_CAP. This version has one, at proto_control_region.session[0].queue. control-region.md. A full queue increments dropped and comm refuses with PROTO_VIEW_REJECT_QUEUE_FULL.
+- Stream: proto_frame with PROTO_VIEW_MAGIC. Types: HELLO, SNAPSHOT, ACTIONS, HINT, COMMAND, REJECT, HEARTBEAT.
+- HEARTBEAT is type 7. `nbytes` is 0 and there is no payload. The client may send it after HELLO. Comm treats a well-formed frame as activity. It is not a command, it is not queued, and it is not an ACTIONS id. A malformed frame is refused like any other. The idle limit is the communication daemon's, not a field in the frame. A heartbeat gets no reply. A later SNAPSHOT is a map change, not a heartbeat response.
+- Snapshot carries generation, shard_id, proto_map_cell records, and proto_map_object records. PROTO_VIEW_MORE continues one observation. Counts stay within PROTO_VIEW_MAX_CELLS and PROTO_VIEW_MAX_OBJECTS. After the first observation, comm may send SNAPSHOT and ACTIONS again when the published generation changes. The client reads a stream of frames.
+- ACTIONS advertises the action ids the next command may use. A command action_id must be one of those ids. ENTER and LEAVE are queue actions written by comm. They are not ACTIONS ids.
+- COMMAND is a proto_action. The client sends seq as 0. Comm assigns seq when it queues the slot, and it writes the authenticated account into actor_id. A client-supplied actor_id is not the queued value. Fields: actor_id, action_id, x, y, target_id.
+- Queue: proto_action_queue, one per session, capacity PROTO_QUEUE_CAP. The region holds PROTO_CONTROL_REGION_SESSION_CAP sessions. control-region.md. A full queue increments that session's dropped count and comm refuses with PROTO_VIEW_REJECT_QUEUE_FULL. Other sessions are not affected.
 - Invariant: for equivalent actors and observation contexts, every client receives the same perceivable cells, the same object ids the observer may know, the same events, and the same action set. Subscription size and hints may differ. Nothing else may.
 - Invariant: a revision is applied entirely or not at all.
 - Invariant: a target is legal only if it exists in the observer's view under that action's knowledge rule.

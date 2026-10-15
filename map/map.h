@@ -32,6 +32,12 @@
 
 #define PROTO_MAP_MAGIC PROTO_FOURCC('M', 'A', 'P', '1')
 
+/* A player object's id is this base plus the account id. Objects
+ * stored in a map file use ids below the base, so a player cannot
+ * take over a scenery object.
+ */
+#define PROTO_PLAYER_OBJECT_BASE (1ull << 32)
+
 enum proto_map_flags {
 	PROTO_MAP_DIRTY = 1u << 0
 };

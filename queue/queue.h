@@ -4,9 +4,16 @@
  * reader. This is comm's only data write into that region. Comm
  * validates the command before it takes a slot. A full queue increments
  * dropped and the command is refused. Sim pulls a slot and performs it.
- * In the control memfd this queue is proto_control_region.session[0].queue
- * in region/region.h. This version has one session.
+ * In the control memfd each queue is proto_control_region.session[i].queue
+ * in region/region.h. One session has one writer.
  * docs/architecture/control-region.md.
+ *
+ * RIGHT and LEFT are the ids a view ACTIONS message advertises.
+ * ENTER and LEAVE are written by the communication daemon when a
+ * player joins or leaves. They are not ACTIONS ids. actor_id on
+ * those slots is the authenticated account. ENTER places an object
+ * whose id is PROTO_PLAYER_OBJECT_BASE plus that account. LEAVE
+ * removes it.
  */
 
 #ifndef PROTOCOL_QUEUE_H
@@ -16,6 +23,11 @@
 
 #define PROTO_QUEUE_MAGIC PROTO_FOURCC('Q', 'U', 'E', '1')
 #define PROTO_QUEUE_CAP 256u
+
+#define PROTO_ACTION_RIGHT 1u
+#define PROTO_ACTION_LEFT 2u
+#define PROTO_ACTION_ENTER 3u
+#define PROTO_ACTION_LEAVE 4u
 
 typedef struct proto_action {
 	uint64_t seq;

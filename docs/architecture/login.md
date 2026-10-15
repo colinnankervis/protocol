@@ -48,6 +48,8 @@ is the user id on that row. `token.kind` is the membership role just
 re-read. `master` is `PROTO_ACCOUNT_GAME_MASTER`. `member` is
 `PROTO_ACCOUNT_PLAYER`. Any other result of that re-read closes the
 socket. `token.expires_unix` is that row's expiry, as unix seconds.
+That value is the expiry at login. A later heartbeat does not send
+another HELLO.
 `token.reserved0` and `token.reserved1` are zero. `game_id` is the
 catalog id of the port the daemon already owns.
 

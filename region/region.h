@@ -25,9 +25,16 @@
  * the simulation published. The communication daemon reads that
  * image by generation. It does not take map[i].lock.
  *
- * session[0] is the one live session this version holds. The
- * communication thread is the only writer of its queue. The
- * simulation is the only reader. Both take session[0].mu.
+ * Each session is one player. That session's communication thread
+ * is the only writer of its queue. The simulation world thread is
+ * the only reader. A session mutex is never held together with
+ * work_mu. Enqueue takes the session mutex, releases it, then
+ * takes work_mu and signals work_cv. The world thread waits on
+ * work_cv and only then takes a session mutex.
+ * map[i].sequence is a seqlock for that map image. An odd value
+ * means the simulation is writing the cache. Communication copies
+ * the map when the value is even and unchanged across the copy.
+ * It does not take map[i].lock.
  * lock/lock.h is the later store-push claim table. It is not a
  * member of this struct.
  *
@@ -48,21 +55,29 @@
 #define PROTO_CONTROL_REGION_MAGIC PROTO_FOURCC('R', 'E', 'G', '1')
 #define PROTO_CONTROL_REGION_READY 1u
 #define PROTO_CONTROL_REGION_MAP_CAP 8u
-#define PROTO_CONTROL_REGION_SESSION_CAP 1u
+/* Fixed table. One session is one queue of PROTO_QUEUE_CAP slots.
+ * 64 sessions keep the region near 650 KiB. Raising this changes
+ * sizeof(struct proto_control_region), so the pair must be rebuilt
+ * and restarted. Player objects plus the map's own objects must
+ * also fit in PROTO_VIEW_MAX_OBJECTS.
+ */
+#define PROTO_CONTROL_REGION_SESSION_CAP 64u
 
 /* nbytes is the published size of map memfd fd 5+index.
- * lock is the map's rwlock. The communication daemon does not
- * take it to build a view.
+ * sequence is the map seqlock. lock is the map's rwlock. The
+ * communication daemon does not take the rwlock to build a view.
  */
 typedef struct proto_control_map_slot {
 	uint64_t nbytes;
-	uint32_t reserved0;
+	uint32_t sequence;
 	uint32_t reserved1;
 	pthread_rwlock_t lock;
 } proto_control_map_slot;
 
-/* mu covers queue. data wakes the simulation reader. space wakes
- * the communication writer. The simulation initializes all three.
+/* mu covers queue. data is signaled on enqueue. This version's
+ * world thread waits on the region work_cv instead, so one thread
+ * can drain every session. space wakes the communication writer.
+ * The simulation initializes all three.
  */
 typedef struct proto_control_session {
 	pthread_mutex_t mu;
@@ -71,6 +86,9 @@ typedef struct proto_control_session {
 	struct proto_action_queue queue;
 } proto_control_session;
 
+/* work_mu covers work_pending. work_cv wakes the one simulation
+ * world thread. Neither is held while a session mutex is held.
+ */
 typedef struct proto_control_region {
 	uint32_t magic;
 	uint16_t version;
@@ -81,6 +99,10 @@ typedef struct proto_control_region {
 	uint32_t reserved2;
 	struct proto_control_map_slot map[PROTO_CONTROL_REGION_MAP_CAP];
 	struct proto_control_session session[PROTO_CONTROL_REGION_SESSION_CAP];
+	pthread_mutex_t work_mu;
+	pthread_cond_t work_cv;
+	uint32_t work_pending;
+	uint32_t work_reserved;
 } proto_control_region;
 
 _Static_assert(PROTO_CONTROL_REGION_MAGIC != PROTO_FOURCC('C', 'T', 'L', '1'),
@@ -101,6 +123,8 @@ _Static_assert(offsetof(struct proto_control_region, map_count) == 12u,
 	       "map_count");
 _Static_assert(offsetof(struct proto_control_region, map) == 24u, "map slots");
 _Static_assert(sizeof(struct proto_control_map_slot) == 72u, "map slot");
+_Static_assert(offsetof(struct proto_control_map_slot, sequence) == 8u,
+	       "map sequence");
 _Static_assert(offsetof(struct proto_control_map_slot, lock) == 16u, "map lock");
 _Static_assert(offsetof(struct proto_control_region, session) == 600u, "session");
 _Static_assert(offsetof(struct proto_control_session, mu) == 0u, "session mutex");
@@ -109,7 +133,10 @@ _Static_assert(offsetof(struct proto_control_session, space) == 88u,
 	       "session space");
 _Static_assert(offsetof(struct proto_control_session, queue) == 136u,
 	       "session queue");
-_Static_assert(sizeof(struct proto_control_region) == 11008u, "region size");
+_Static_assert(sizeof(struct proto_control_session) == 10408u, "session size");
+_Static_assert(offsetof(struct proto_control_region, work_mu) == 666712u,
+	       "work mutex");
+_Static_assert(sizeof(struct proto_control_region) == 666808u, "region size");
 
 static inline void proto_control_region_publish(struct proto_control_region *region)
 {
@@ -124,9 +151,10 @@ static inline uint32_t proto_control_region_observe(
 				    memory_order_acquire);
 }
 
-/* Simulation only. Leaves ready at 0. Initializes every map lock
- * and the one session, and sets map_count. Returns 0, or -1 if a
- * lock cannot be initialized. The region is not published on -1.
+/* Simulation only. Leaves ready at 0. Initializes every map lock,
+ * every session, and the work wake, and sets map_count. Returns 0,
+ * or -1 if a lock cannot be initialized. The region is not
+ * published on -1.
  */
 static inline int proto_control_region_init(struct proto_control_region *region,
 					    uint32_t map_count)
@@ -138,10 +166,12 @@ static inline int proto_control_region_init(struct proto_control_region *region,
 	int have_mattr = 0;
 	int have_cattr = 0;
 	int have_rattr = 0;
-	int session_mu = 0;
-	int session_data = 0;
-	int session_space = 0;
+	uint32_t session_mu = 0;
+	uint32_t session_data = 0;
+	uint32_t session_space = 0;
 	uint32_t maps_inited = 0;
+	int work_mu = 0;
+	int work_cv = 0;
 	int rc = -1;
 
 	if (region == NULL || map_count > PROTO_CONTROL_REGION_MAP_CAP)
@@ -150,9 +180,11 @@ static inline int proto_control_region_init(struct proto_control_region *region,
 	region->magic = PROTO_CONTROL_REGION_MAGIC;
 	region->version = (uint16_t)PROTO_LAYOUT_VERSION;
 	region->map_count = map_count;
-	region->session[0].queue.magic = PROTO_QUEUE_MAGIC;
-	region->session[0].queue.version = (uint16_t)PROTO_LAYOUT_VERSION;
-	region->session[0].queue.capacity = PROTO_QUEUE_CAP;
+	for (i = 0; i < PROTO_CONTROL_REGION_SESSION_CAP; i++) {
+		region->session[i].queue.magic = PROTO_QUEUE_MAGIC;
+		region->session[i].queue.version = (uint16_t)PROTO_LAYOUT_VERSION;
+		region->session[i].queue.capacity = PROTO_QUEUE_CAP;
+	}
 
 	if (pthread_mutexattr_init(&mattr) != 0)
 		goto out;
@@ -170,15 +202,23 @@ static inline int proto_control_region_init(struct proto_control_region *region,
 	if (pthread_rwlockattr_setpshared(&rattr, PTHREAD_PROCESS_SHARED) != 0)
 		goto out;
 
-	if (pthread_mutex_init(&region->session[0].mu, &mattr) != 0)
+	for (i = 0; i < PROTO_CONTROL_REGION_SESSION_CAP; i++) {
+		if (pthread_mutex_init(&region->session[i].mu, &mattr) != 0)
+			goto out;
+		session_mu++;
+		if (pthread_cond_init(&region->session[i].data, &cattr) != 0)
+			goto out;
+		session_data++;
+		if (pthread_cond_init(&region->session[i].space, &cattr) != 0)
+			goto out;
+		session_space++;
+	}
+	if (pthread_mutex_init(&region->work_mu, &mattr) != 0)
 		goto out;
-	session_mu = 1;
-	if (pthread_cond_init(&region->session[0].data, &cattr) != 0)
+	work_mu = 1;
+	if (pthread_cond_init(&region->work_cv, &cattr) != 0)
 		goto out;
-	session_data = 1;
-	if (pthread_cond_init(&region->session[0].space, &cattr) != 0)
-		goto out;
-	session_space = 1;
+	work_cv = 1;
 	for (i = 0; i < PROTO_CONTROL_REGION_MAP_CAP; i++) {
 		if (pthread_rwlock_init(&region->map[i].lock, &rattr) != 0)
 			goto out;
@@ -192,12 +232,22 @@ out:
 			maps_inited--;
 			pthread_rwlock_destroy(&region->map[maps_inited].lock);
 		}
-		if (session_space)
-			pthread_cond_destroy(&region->session[0].space);
-		if (session_data)
-			pthread_cond_destroy(&region->session[0].data);
-		if (session_mu)
-			pthread_mutex_destroy(&region->session[0].mu);
+		if (work_cv)
+			pthread_cond_destroy(&region->work_cv);
+		if (work_mu)
+			pthread_mutex_destroy(&region->work_mu);
+		while (session_space > 0) {
+			session_space--;
+			pthread_cond_destroy(&region->session[session_space].space);
+		}
+		while (session_data > 0) {
+			session_data--;
+			pthread_cond_destroy(&region->session[session_data].data);
+		}
+		while (session_mu > 0) {
+			session_mu--;
+			pthread_mutex_destroy(&region->session[session_mu].mu);
+		}
 		memset(region, 0, sizeof *region);
 	}
 	if (have_rattr)

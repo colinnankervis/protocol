@@ -16,6 +16,7 @@ Communication log
 
 Player and agent session events in the game database. Requests,
 connections, disconnections. Written by the communication daemon.
+A heartbeat is not a row in this log.
 
 Simulation log
 --------------

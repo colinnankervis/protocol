@@ -22,6 +22,7 @@ A socket message is a `proto_frame` (`common.h`) with magic `PROTO_VIEW_MAGIC` (
 - `PROTO_VIEW_HINT` 4
 - `PROTO_VIEW_COMMAND` 5
 - `PROTO_VIEW_REJECT` 6
+- `PROTO_VIEW_HEARTBEAT` 7
 
 `proto_view_flags`
 
@@ -45,8 +46,13 @@ Named in `view/view.h`. Layout is that header.
 - `proto_view_hint`: `hint_id`, `reserved`
 - `proto_view_command`: `action` (`proto_action`). The client sends `seq` as 0. Comm assigns `seq` when it queues the slot.
 - `proto_view_rejection`: `reason` (`proto_view_reject`), `reserved`, `action_id`
+- `PROTO_VIEW_HEARTBEAT` has no struct. The frame's `nbytes` is 0.
 
-`proto_action` is defined in `queue/queue.h`: `seq`, `actor_id`, `action_id`, `reserved0`, `reserved1`, `x`, `y`, `target_id`. Not redefined here. A command `action_id` must be one of the ids from the latest ACTIONS message. The per-session queue that holds the action is `proto_control_region.session[0].queue` in the control memfd (`control-region.md`). This version has one session.
+## Heartbeat
+
+`PROTO_VIEW_HEARTBEAT` is type 7. `nbytes` is 0. There is no payload and no timestamp in the frame. The client may send it after the view HELLO. Comm treats a well-formed frame as activity. It does not queue the frame, answer it, or list it in ACTIONS. A malformed frame, including a non-zero `nbytes`, is refused like any other bad frame. How long comm waits before it drops an idle socket is the communication daemon's limit. It is not a field in this header.
+
+`proto_action` is defined in `queue/queue.h`: `seq`, `actor_id`, `action_id`, `reserved0`, `reserved1`, `x`, `y`, `target_id`. Not redefined here. A command `action_id` must be one of the ids from the latest ACTIONS message. RIGHT is 1 and LEFT is 2. ENTER is 3 and LEAVE is 4. Those two are written by the communication daemon and are not ACTIONS ids. The per-session queue that holds the action is `proto_control_region.session[i].queue` in the control memfd (`control-region.md`). The cap is `PROTO_CONTROL_REGION_SESSION_CAP`.
 
 ## Absent from the header
 

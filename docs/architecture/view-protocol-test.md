@@ -16,6 +16,7 @@ Little-endian. Natural alignment. One buffer per message.
 - `proto_view_command`: `proto_action.seq` 0, `action_id` from the ACTIONS image, `actor_id`, `x`, `y`, `target_id`
 - one command whose `action_id` is not in that ACTIONS image
 - one `proto_view_hint`: `hint_id` only
+- one HEARTBEAT frame: type `PROTO_VIEW_HEARTBEAT`, `nbytes` 0, no payload bytes
 - a `proto_action_queue` filled to `PROTO_QUEUE_CAP`
 
 Counts stay inside `PROTO_VIEW_MAX_CELLS` (256), `PROTO_VIEW_MAX_OBJECTS` (128), and `PROTO_VIEW_MAX_ACTIONS` (64), except the bad-field cases.
@@ -35,11 +36,13 @@ Admission
 - `cell_count` above `PROTO_VIEW_MAX_CELLS`, `object_count` above `PROTO_VIEW_MAX_OBJECTS`, or `count` above `PROTO_VIEW_MAX_ACTIONS` is `PROTO_VIEW_REJECT_BAD_FIELD`
 - a command `action_id` not in the latest ACTIONS image is `PROTO_VIEW_REJECT_NOT_ALLOWED` and does not occupy a slot
 - client `seq` is 0; the stand-in assigns `seq` when it writes the slot
-- the written slot keeps `actor_id`, `action_id`, `x`, `y`, `target_id`
+- the written slot keeps `action_id`, `x`, `y`, `target_id`. The live communication daemon replaces `actor_id` with the authenticated account. This stand-in keeps the fixture's `actor_id`
 - the 257th command increments `dropped` and the reason is `PROTO_VIEW_REJECT_QUEUE_FULL`
 - `PROTO_VIEW_MORE` is the only flag; both snapshots of a continued view share `generation` and apply as one unit or not at all
 - a hidden object is absent from the snapshot, not present with a flag
 - `hint_id` changes no field the command is allowed to carry
+- a HEARTBEAT frame has `nbytes` 0 and occupies no queue slot
+- a HEARTBEAT frame whose `nbytes` is not 0 is `PROTO_VIEW_REJECT_BAD_FIELD`
 
 Reject reasons the header already names, and only those: `BAD_TOKEN`, `NOT_ALLOWED`, `FLOOD`, `BAD_FIELD`, `QUEUE_FULL`.
 

@@ -8,7 +8,7 @@
 - login/ is the raw game key on the communication port, bound by docs/architecture/login.md.
 - map/ is the map memfd image, bound by docs/architecture/control-region.md. map.h remains the layout.
 - lock/ is the store-push claim table, bound by docs/architecture/control-region.md. lock.h remains the layout. It is not a lock process.
-- queue/ is the per-session action queue. The slot layout is queue.h. In this version it is proto_control_region.session[0].queue. The rules are view-context.md and control-region.md.
+- queue/ is the per-session action queue. The slot layout is queue.h. One session is proto_control_region.session[i].queue. The cap is PROTO_CONTROL_REGION_SESSION_CAP. The rules are view-context.md and control-region.md.
 - auth/, handoff/, log/, mind/, and schedule/ have no anchor yet. Do not invent one in a header.
 - Do not reopen an item marked [rejected] unless the header contradicts it.
 

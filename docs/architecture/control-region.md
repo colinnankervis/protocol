@@ -64,7 +64,7 @@ this memory. The header's static asserts pin the offsets below.
 Those numbers are the glibc sizes of the pthread objects on this
 host. A libc that sizes those objects differently fails the build.
 
-The region is 11008 bytes.
+The region is 666808 bytes.
 
 - `ready` is at offset 8. It is a `uint32_t`. `0` is not ready.
   `PROTO_CONTROL_REGION_READY` (1) is ready. Publish is a
@@ -74,17 +74,29 @@ The region is 11008 bytes.
   passed at spawn, from 0 through `PROTO_CONTROL_REGION_MAP_CAP`
   (8). It is written before publish and is not written again.
 - `map` starts at offset 24. Each `proto_control_map_slot` is 72
-  bytes. `nbytes` is the published size of fd `5+i`. The rwlock is
-  at offset 16 in the slot. The simulation initializes all 8
-  rwlocks. A slot at `i >= map_count` has `nbytes` 0.
-- `session` starts at offset 600. This version has
-  `PROTO_CONTROL_REGION_SESSION_CAP` 1. `mu` is at offset 0 in the
-  session, `data` at 40, `space` at 88, and `queue` at 136. The
-  queue in the region is therefore at offset 736. The slot layout
-  is `queue/queue.h`. The communication thread is the only writer.
-  The simulation is the only reader. The rules are
-  `view-context.md`. Both take `mu`. `data` wakes the reader.
-  `space` wakes the writer.
+  bytes. `nbytes` is the published size of fd `5+i`. `sequence` is
+  at offset 8 in the slot. It is the map seqlock: the simulation
+  makes it odd, writes the cache, then makes it even. Communication
+  copies the map when the value is even and the same across the
+  copy. It does not take the rwlock. The rwlock is at offset 16 in
+  the slot. The simulation initializes all 8 rwlocks. A slot at
+  `i >= map_count` has `nbytes` 0.
+- `session` starts at offset 600. There are
+  `PROTO_CONTROL_REGION_SESSION_CAP` (64) sessions. Each session is
+  10408 bytes. `mu` is at offset 0 in the session, `data` at 40,
+  `space` at 88, and `queue` at 136. Session 0's queue is therefore
+  at region offset 736. The slot layout is `queue/queue.h`. The
+  communication thread that owns the session is the only writer of
+  that queue. The simulation world thread is the only reader. The
+  rules are `view-context.md`. Both take that session's `mu`.
+  Enqueue signals `data`. The world thread does not wait on `data`.
+  `space` wakes the writer, which waits until `read_index` has
+  reached the seq it assigned.
+- `work_mu` is at offset 666712. It covers `work_pending`.
+  `work_cv` wakes the one world thread. Enqueue releases the
+  session mutex before it takes `work_mu`. The world thread
+  releases `work_mu` before it takes a session mutex. Those two
+  locks are never held together.
 
 The simulation calls `proto_control_region_init`, which leaves
 `ready` at 0, then writes `nbytes` for each live map, then calls
@@ -93,8 +105,9 @@ call init. Nothing looks a lock up by name.
 
 `map.h` is the map image, not this struct. `lock.h` is the later
 store-push claim table, and it is not a member here. This version
-has no unnamed semaphore. The fixed locks are the session mutex,
-the two condition variables, and the eight map rwlocks.
+has no unnamed semaphore. The fixed locks are the session mutexes,
+the session condition variables, the work mutex and condition
+variable, and the eight map rwlocks.
 
 
 Map image
@@ -105,12 +118,20 @@ A map memfd is `map/map.h`. A `proto_map_chunk` is followed by
 `proto_map_object` records. The same layout is the cache image and
 the store image.
 
-The simulation is the only writer of cells and objects. The
-communication daemon reads the cache. It copies a chunk when
-`generation` is the same at the start of the copy and at the end.
-That generation is `proto_map_chunk.generation`. The view snapshot
-has its own generation field. This file does not make them one
-field.
+The cache published at ready is larger than the store file by
+`PROTO_CONTROL_REGION_SESSION_CAP` object slots. `object_count` is
+the live count. The spare slots are zero until ENTER appends a
+player. `nbytes` stays that capacity. The store file is not
+extended. A player object's id is `PROTO_PLAYER_OBJECT_BASE` plus
+the account id. Map-file objects use ids below that base.
+
+The simulation world thread is the only writer of cells and
+objects. The communication daemon reads the cache. It copies the
+published bytes when `map[i].sequence` is even and unchanged across
+the copy. `generation` on the chunk still increases by one after
+each applied slot, and that value is what the snapshot carries.
+The view snapshot has its own generation field. This file does not
+make them one field.
 
 Fog of war is not a field. The communication daemon omits hidden
 units when it builds a view. A player client does not map this
@@ -137,7 +158,7 @@ is no second replication message. A chunk is the lock granule and
 the cache granule.
 
 The communication daemon does not claim `PROTO_LOCK_SHARED` to read.
-The generation check is the read. The lock manager is the API both
+The seqlock is the read. The lock manager is the API both
 children include. There is no lock process and no map process.
 
 

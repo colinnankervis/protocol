@@ -30,7 +30,7 @@ Minds, cultures, and genomes move between train, the historian, and run.
 
 `region/` is the control memfd, `region/region.h`. The simulation
 initializes it and publishes ready. The communication daemon reads
-it and writes `session[0].queue`. `map/` is the map memfd image.
+it and writes `session[i].queue` for the connection it owns. `map/` is the map memfd image.
 `lock/` is the later store-push claim table and is not a member of
 `region.h`. There is no map process and no lock process. The control
 memfd is not the `control/` listener record.

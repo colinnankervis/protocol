@@ -11,6 +11,15 @@
  * message. Comm checks that, and checks the framing, before the slot
  * is written to the action queue. Flood refusal is comm's job; the
  * schema only names the reject reason.
+ *
+ * PROTO_VIEW_HEARTBEAT is an empty frame. nbytes is 0 and there is
+ * no payload struct. The client may send it after the view HELLO.
+ * Comm treats it as activity. It is not a command and it is not an
+ * ACTIONS id. A malformed frame is refused like any other.
+ *
+ * After the first observation, comm may send SNAPSHOT and ACTIONS
+ * again when the published map generation changes. A heartbeat is
+ * not a request for that observation, and it gets no reply.
  */
 
 #ifndef PROTOCOL_VIEW_H
@@ -31,7 +40,8 @@ enum proto_view_type {
 	PROTO_VIEW_ACTIONS = 3,
 	PROTO_VIEW_HINT = 4,
 	PROTO_VIEW_COMMAND = 5,
-	PROTO_VIEW_REJECT = 6
+	PROTO_VIEW_REJECT = 6,
+	PROTO_VIEW_HEARTBEAT = 7
 };
 
 enum proto_view_flags {
