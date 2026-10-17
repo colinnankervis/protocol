@@ -15,16 +15,18 @@ Communication log
 -----------------
 
 Player and agent session events in the game database. Requests,
-connections, disconnections. Written by the communication daemon.
-A heartbeat is not a row in this log.
+connections, denials, and disconnects. A disconnect names client,
+idle, expiry, error, or a second login. Written by the communication
+daemon. A heartbeat is not a row in this log.
 
 Simulation log
 --------------
 
 Game events in the game database. Scheduled events, events outside
-player control, and the results of player actions. Written by the
-simulation's logging thread. A request and its result are different
-rows.
+player control, and the results of player actions. An action row
+also carries the account, the action name, the target, and whether
+it applied. Written by the simulation's logging thread. A request
+and its result are different rows.
 
 Agent log
 ---------
