@@ -116,7 +116,9 @@ Map image
 A map memfd is `map/map.h`. A `proto_map_chunk` is followed by
 `cell_count` `proto_map_cell` records and then `object_count`
 `proto_map_object` records. The same layout is the cache image and
-the store image.
+the store image. What a cell means, how an action changes the
+image, and which actions are legal is the ruleset contract
+(`ruleset.md`). The image layout stays here and in `map.h`.
 
 The cache published at ready is larger than the store file by
 `PROTO_CONTROL_REGION_SESSION_CAP` object slots. `object_count` is
@@ -126,9 +128,11 @@ extended. A player object's id is `PROTO_PLAYER_OBJECT_BASE` plus
 the account id. Map-file objects use ids below that base.
 
 The simulation world thread is the only writer of cells and
-objects. The communication daemon reads the cache. It copies the
-published bytes when `map[i].sequence` is even and unchanged across
-the copy. `generation` on the chunk still increases by one after
+objects. It applies a queued slot through the ruleset
+(`ruleset.md`). The slot layout stays `queue.h`. The
+communication daemon reads the cache. It copies the published
+bytes when `map[i].sequence` is even and unchanged across the
+copy. `generation` on the chunk still increases by one after
 each applied slot, and that value is what the snapshot carries.
 The view snapshot has its own generation field. This file does not
 make them one field.

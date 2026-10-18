@@ -8,8 +8,11 @@ Operator audit
 --------------
 
 System events in `core`. Start, stop, spawn, failure, DDL, and
-signals. The master daemon writes those. PHP writes a row for DML it
-committed. No password, token, or hash.
+signals. The master daemon writes those. A game config that omits
+`ruleset_name` or `map_location` is one stop: one row, action
+`config`, outcome `no_ruleset`, `no_map`, or `no_ruleset_map`, and
+`actor_user_id` null. PHP writes a row for DML it committed. No
+password, token, or hash.
 
 Communication log
 -----------------
@@ -25,8 +28,10 @@ Simulation log
 Game events in the game database. Scheduled events, events outside
 player control, and the results of player actions. An action row
 also carries the account, the action name, the target, and whether
-it applied. Written by the simulation's logging thread. A request
-and its result are different rows.
+it applied. Which actions exist is the ruleset contract
+(`ruleset.md`). Written by the simulation's logging thread. A
+request and its result are different rows. The `event_kind` values
+are unchanged.
 
 Agent log
 ---------

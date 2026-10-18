@@ -8,12 +8,13 @@
  * in region/region.h. One session has one writer.
  * docs/architecture/control-region.md.
  *
- * RIGHT and LEFT are the ids a view ACTIONS message advertises.
- * ENTER and LEAVE are written by the communication daemon when a
- * player joins or leaves. They are not ACTIONS ids. actor_id on
- * those slots is the authenticated account. ENTER places an object
- * whose id is PROTO_PLAYER_OBJECT_BASE plus that account. LEAVE
- * removes it.
+ * RIGHT and LEFT are the ids ruleset1 advertises.
+ * W, A, S, and D are the ids ruleset3 advertises: up, left, down,
+ * and right. ENTER and LEAVE are written by the communication
+ * daemon when a player joins or leaves. They are not ACTIONS ids.
+ * actor_id on those slots is the authenticated account. ENTER
+ * places an object whose id is PROTO_PLAYER_OBJECT_BASE plus that
+ * account. LEAVE removes it.
  */
 
 #ifndef PROTOCOL_QUEUE_H
@@ -28,6 +29,10 @@
 #define PROTO_ACTION_LEFT 2u
 #define PROTO_ACTION_ENTER 3u
 #define PROTO_ACTION_LEAVE 4u
+#define PROTO_ACTION_W 5u /* up, +y */
+#define PROTO_ACTION_A 6u /* left, -x */
+#define PROTO_ACTION_S 7u /* down, -y */
+#define PROTO_ACTION_D 8u /* right, +x */
 
 typedef struct proto_action {
 	uint64_t seq;

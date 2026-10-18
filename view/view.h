@@ -20,6 +20,8 @@
  * After the first observation, comm may send SNAPSHOT and ACTIONS
  * again when the published map generation changes. A heartbeat is
  * not a request for that observation, and it gets no reply.
+ * The snapshot header carries ruleset_id. HELLO does not.
+ * docs/architecture/ruleset.md.
  */
 
 #ifndef PROTOCOL_VIEW_H
@@ -68,7 +70,11 @@ typedef struct proto_view_hello {
 
 /* cell_count proto_map_cell records follow, then object_count
  * proto_map_object records. Counts stay within the MAX_ constants.
- * PROTO_VIEW_MORE means the view continues in the next snapshot.
+ * Those two records are unchanged. ruleset_id is the small id of
+ * the ruleset that produced the observation. 0 names none. 1 is
+ * ruleset1. 3 is ruleset3. PROTO_VIEW_MORE means the view
+ * continues in the next snapshot, which carries the same
+ * ruleset_id. HELLO does not carry this id.
  */
 typedef struct proto_view_snapshot {
 	uint64_t generation;
@@ -76,6 +82,8 @@ typedef struct proto_view_snapshot {
 	uint32_t flags;
 	uint32_t cell_count;
 	uint32_t object_count;
+	uint32_t ruleset_id;
+	uint32_t reserved;
 } proto_view_snapshot;
 
 /* count uint16_t action ids follow, then pad to 4 bytes. */

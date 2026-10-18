@@ -13,6 +13,7 @@ written to match these fields, for both SQLite and MySQL.
 | Schema | Writers | Readers |
 |---|---|---|
 | `queue/` | the session's comm thread | sim |
+| `rulesets/` | a ruleset library exports `sim_rulesetN_export` | the simulation calls `load`, `apply`, and `legal_actions` |
 | `region/` | the simulation initializes the control memfd and publishes ready and the map sizes | the communication daemon reads the region and writes the session queue |
 | `map/` | the simulation writes the cache image in the map memfd | the communication daemon reads it; a host-local admin tool may map it |
 | `lock/` | the simulation initializes the store-push claim table and is the only process that claims a slot | the communication daemon includes the layout and does not claim a slot to read |
@@ -31,6 +32,9 @@ Minds, cultures, and genomes move between train, the historian, and run.
 `region/` is the control memfd, `region/region.h`. The simulation
 initializes it and publishes ready. The communication daemon reads
 it and writes `session[i].queue` for the connection it owns. `map/` is the map memfd image.
+What that image means, and which actions are legal, is the ruleset
+contract in `rulesets/ruleset1.h`. `rulesets/ruleset3.h` declares the ruleset3 export. `docs/architecture/ruleset.md`
+describes it. There is no ruleset body in this repository.
 `lock/` is the later store-push claim table and is not a member of
 `region.h`. There is no map process and no lock process. The control
 memfd is not the `control/` listener record.
