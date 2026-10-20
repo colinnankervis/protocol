@@ -64,7 +64,7 @@ this memory. The header's static asserts pin the offsets below.
 Those numbers are the glibc sizes of the pthread objects on this
 host. A libc that sizes those objects differently fails the build.
 
-The region is 666808 bytes.
+The region is 666872 bytes.
 
 - `ready` is at offset 8. It is a `uint32_t`. `0` is not ready.
   `PROTO_CONTROL_REGION_READY` (1) is ready. Publish is a
@@ -73,26 +73,29 @@ The region is 666808 bytes.
 - `map_count` is at offset 12. It is the number of map memfds
   passed at spawn, from 0 through `PROTO_CONTROL_REGION_MAP_CAP`
   (8). It is written before publish and is not written again.
-- `map` starts at offset 24. Each `proto_control_map_slot` is 72
-  bytes. `nbytes` is the published size of fd `5+i`. `sequence` is
-  at offset 8 in the slot. It is the map seqlock: the simulation
-  makes it odd, writes the cache, then makes it even. Communication
-  copies the map when the value is even and the same across the
-  copy. It does not take the rwlock. The rwlock is at offset 16 in
-  the slot. The simulation initializes all 8 rwlocks. A slot at
-  `i >= map_count` has `nbytes` 0.
-- `session` starts at offset 600. There are
+- `map` starts at offset 24. Each `proto_control_map_slot` is 80
+  bytes. `nbytes` is the published size of one image in fd `5+i`.
+  `sequence` is at offset 8 in the slot. It is the map seqlock.
+  Communication copies one image when the value is even and the
+  same across the copy. The copy starts at `front_offset` (slot
+  offset 72). Zero is the base of the mapping. `nbytes` is written
+  before ready and is not written again. `front_offset` is written
+  after ready, under that seqlock. The rwlock is at offset 16 in
+  the slot. The simulation initializes all 8 rwlocks. Communication
+  does not take the rwlock. A slot at `i >= map_count` has `nbytes`
+  0 and `front_offset` 0.
+- `session` starts at offset 664. There are
   `PROTO_CONTROL_REGION_SESSION_CAP` (64) sessions. Each session is
   10408 bytes. `mu` is at offset 0 in the session, `data` at 40,
   `space` at 88, and `queue` at 136. Session 0's queue is therefore
-  at region offset 736. The slot layout is `queue/queue.h`. The
+  at region offset 800. The slot layout is `queue/queue.h`. The
   communication thread that owns the session is the only writer of
   that queue. The simulation world thread is the only reader. The
   rules are `view-context.md`. Both take that session's `mu`.
   Enqueue signals `data`. The world thread does not wait on `data`.
   `space` wakes the writer, which waits until `read_index` has
   reached the seq it assigned.
-- `work_mu` is at offset 666712. It covers `work_pending`.
+- `work_mu` is at offset 666776. It covers `work_pending`.
   `work_cv` wakes the one world thread. Enqueue releases the
   session mutex before it takes `work_mu`. The world thread
   releases `work_mu` before it takes a session mutex. Those two
@@ -115,10 +118,21 @@ Map image
 
 A map memfd is `map/map.h`. A `proto_map_chunk` is followed by
 `cell_count` `proto_map_cell` records and then `object_count`
-`proto_map_object` records. The same layout is the cache image and
-the store image. What a cell means, how an action changes the
-image, and which actions are legal is the ruleset contract
-(`ruleset.md`). The image layout stays here and in `map.h`.
+`proto_map_object` records. That concatenated image is what
+communication copies. ruleset4 keeps cells in a `MAP2` file and
+objects in an `OBJ1` sibling, and reassembles them into the image
+on load and for publication. What a cell means, how an action
+changes the image, and which actions are legal is the ruleset
+contract (`ruleset.md`). The image layout stays here and in `map.h`.
+
+Map version 2 adds a flags word on the cell. ruleset1 and ruleset3
+files stay magic `MAP1`. The ruleset4 cells file is magic `MAP2`,
+version 2, with the count word reserved and no objects after the
+cells. The sibling is magic `OBJ1`, version 1.
+`PROTO_MAP_OBJECT_OFFLINE` lives in the object's flags word.
+ruleset4 publishes three copies of one image in the map memfd.
+That cache is magic `MAP2` and its count word is the live object
+count. `nbytes` stays the size of one copy. `front_offset` selects it.
 
 The cache published at ready is larger than the store file by
 `PROTO_CONTROL_REGION_SESSION_CAP` object slots. `object_count` is
@@ -140,6 +154,24 @@ make them one field.
 Fog of war is not a field. The communication daemon omits hidden
 units when it builds a view. A player client does not map this
 image. An admin tool on the simulation host may.
+
+
+ruleset4 publication
+---------------------
+
+ruleset4's flush is a thread inside the simulation. It writes
+the objects from a stable Flush image to a temporary sibling,
+fsyncs, and renames that file over the `OBJ1` store. It does not
+rewrite the `MAP2` cells file. It then clears `PROTO_MAP_DIRTY`
+and sets `valid_through_unix_ns` on the cache. The world thread
+mutates only Back. The seqlock section stores `front_offset` and
+does not copy the map. This cut does not take the lock pool below.
+MySQL is not on the world thread or the flush thread. The logging
+thread remains the only database holder, and it stays off this path.
+
+The sibling store replaces a trailing `.map` with `.objects`. The map file
+is the cell source. A missing sibling is created empty. A crash
+loses the Front image that has not been flushed.
 
 
 Store push
