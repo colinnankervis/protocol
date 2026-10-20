@@ -9,12 +9,14 @@
  * docs/architecture/control-region.md.
  *
  * RIGHT and LEFT are the ids ruleset1 advertises.
- * W, A, S, and D are the ids ruleset3 advertises: up, left, down,
- * and right. ENTER and LEAVE are written by the communication
- * daemon when a player joins or leaves. They are not ACTIONS ids.
- * actor_id on those slots is the authenticated account. ENTER
- * places an object whose id is PROTO_PLAYER_OBJECT_BASE plus that
- * account. LEAVE removes it.
+ * W, A, S, and D are the ids ruleset3 and ruleset4 advertise:
+ * up, left, down, and right. ENTER and LEAVE are written by the
+ * communication daemon when a player joins or leaves. They are
+ * not ACTIONS ids. actor_id on those slots is the authenticated
+ * account. ENTER places an object whose id is
+ * PROTO_PLAYER_OBJECT_BASE plus that account. ruleset1 and
+ * ruleset3 remove that object on LEAVE. ruleset4 marks it
+ * offline and leaves it in the table.
  */
 
 #ifndef PROTOCOL_QUEUE_H

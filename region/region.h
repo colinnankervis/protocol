@@ -13,7 +13,9 @@
  * observe is an acquire-load, both on that address. magic,
  * version, map_count, and map[i].nbytes for i < map_count are
  * written before publish and are not written again. This version
- * does not publish a map after ready.
+ * does not publish a map after ready. map[i].front_offset is the
+ * exception: the simulation stores it under the seqlock after
+ * ready. Zero means the base of the mapping.
  *
  * The locks are process-shared pthread objects in this mapping.
  * They are the host ABI, not a wire layout, and they are never
@@ -31,10 +33,11 @@
  * work_mu. Enqueue takes the session mutex, releases it, then
  * takes work_mu and signals work_cv. The world thread waits on
  * work_cv and only then takes a session mutex.
- * map[i].sequence is a seqlock for that map image. An odd value
- * means the simulation is writing the cache. Communication copies
- * the map when the value is even and unchanged across the copy.
- * It does not take map[i].lock.
+ * map[i].sequence is a seqlock. An odd value means a publish is
+ * in progress. Communication copies one image when the value is
+ * even and unchanged across the copy. The copy starts at
+ * front_offset. It does not take map[i].lock. The simulation
+ * publishes the current Front offset under that same protocol.
  * lock/lock.h is the later store-push claim table. It is not a
  * member of this struct.
  *
@@ -63,15 +66,20 @@
  */
 #define PROTO_CONTROL_REGION_SESSION_CAP 64u
 
-/* nbytes is the published size of map memfd fd 5+index.
+/* nbytes is the published size of one image in map memfd fd 5+index.
  * sequence is the map seqlock. lock is the map's rwlock. The
  * communication daemon does not take the rwlock to build a view.
+ * front_offset is the start of the published image in that memfd.
+ * Zero is the base, which is what a single image publishes.
+ * The simulation stores it under the seqlock. It is not rewritten
+ * as a second nbytes.
  */
 typedef struct proto_control_map_slot {
 	uint64_t nbytes;
 	uint32_t sequence;
 	uint32_t reserved1;
 	pthread_rwlock_t lock;
+	uint64_t front_offset;
 } proto_control_map_slot;
 
 /* mu covers queue. data is signaled on enqueue. This version's
@@ -113,6 +121,10 @@ _Static_assert(PROTO_CONTROL_REGION_MAGIC != PROTO_FOURCC('L', 'G', 'N', '1'),
 	       "distinct from LGN1");
 _Static_assert(PROTO_CONTROL_REGION_MAGIC != PROTO_FOURCC('M', 'A', 'P', '1'),
 	       "distinct from MAP1");
+_Static_assert(PROTO_CONTROL_REGION_MAGIC != PROTO_FOURCC('M', 'A', 'P', '2'),
+	       "distinct from MAP2");
+_Static_assert(PROTO_CONTROL_REGION_MAGIC != PROTO_FOURCC('O', 'B', 'J', '1'),
+	       "distinct from OBJ1");
 _Static_assert(PROTO_CONTROL_REGION_MAGIC != PROTO_FOURCC('L', 'C', 'K', '1'),
 	       "distinct from LCK1");
 _Static_assert(PROTO_CONTROL_REGION_MAGIC != PROTO_FOURCC('Q', 'U', 'E', '1'),
@@ -122,11 +134,13 @@ _Static_assert(offsetof(struct proto_control_region, ready) == 8u, "ready");
 _Static_assert(offsetof(struct proto_control_region, map_count) == 12u,
 	       "map_count");
 _Static_assert(offsetof(struct proto_control_region, map) == 24u, "map slots");
-_Static_assert(sizeof(struct proto_control_map_slot) == 72u, "map slot");
+_Static_assert(sizeof(struct proto_control_map_slot) == 80u, "map slot");
 _Static_assert(offsetof(struct proto_control_map_slot, sequence) == 8u,
 	       "map sequence");
 _Static_assert(offsetof(struct proto_control_map_slot, lock) == 16u, "map lock");
-_Static_assert(offsetof(struct proto_control_region, session) == 600u, "session");
+_Static_assert(offsetof(struct proto_control_map_slot, front_offset) == 72u,
+	       "front offset");
+_Static_assert(offsetof(struct proto_control_region, session) == 664u, "session");
 _Static_assert(offsetof(struct proto_control_session, mu) == 0u, "session mutex");
 _Static_assert(offsetof(struct proto_control_session, data) == 40u, "session data");
 _Static_assert(offsetof(struct proto_control_session, space) == 88u,
@@ -134,9 +148,9 @@ _Static_assert(offsetof(struct proto_control_session, space) == 88u,
 _Static_assert(offsetof(struct proto_control_session, queue) == 136u,
 	       "session queue");
 _Static_assert(sizeof(struct proto_control_session) == 10408u, "session size");
-_Static_assert(offsetof(struct proto_control_region, work_mu) == 666712u,
+_Static_assert(offsetof(struct proto_control_region, work_mu) == 666776u,
 	       "work mutex");
-_Static_assert(sizeof(struct proto_control_region) == 666808u, "region size");
+_Static_assert(sizeof(struct proto_control_region) == 666872u, "region size");
 
 static inline void proto_control_region_publish(struct proto_control_region *region)
 {

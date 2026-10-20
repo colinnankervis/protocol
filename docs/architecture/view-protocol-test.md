@@ -29,7 +29,7 @@ Layout
 - multi-byte fields little-endian
 - ACTIONS trailing ids pad to 4 bytes
 - snapshot trailing order is cells, then objects
-- `ruleset_id` follows `object_count`. 0 names no ruleset. 1 is ruleset1. 3 is ruleset3. Cell and object fields do not move. HELLO is unchanged. The id is the ruleset contract (`ruleset.md`)
+- `ruleset_id` follows `object_count`. 0 names no ruleset. 1 is ruleset1. 3 is ruleset3. 4 is ruleset4. The cell record has a flags word. The object flags word is the old reserved word. HELLO is unchanged. The id is the ruleset contract (`ruleset.md`)
 
 Admission
 

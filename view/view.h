@@ -70,10 +70,11 @@ typedef struct proto_view_hello {
 
 /* cell_count proto_map_cell records follow, then object_count
  * proto_map_object records. Counts stay within the MAX_ constants.
- * Those two records are unchanged. ruleset_id is the small id of
- * the ruleset that produced the observation. 0 names none. 1 is
- * ruleset1. 3 is ruleset3. PROTO_VIEW_MORE means the view
- * continues in the next snapshot, which carries the same
+ * A cell has a flags word (map version 2). An object's flags word
+ * is the old reserved word. ruleset_id is the small id of the
+ * ruleset that produced the observation. 0 names none. 1 is
+ * ruleset1. 3 is ruleset3. 4 is ruleset4. PROTO_VIEW_MORE means
+ * the view continues in the next snapshot, which carries the same
  * ruleset_id. HELLO does not carry this id.
  */
 typedef struct proto_view_snapshot {
