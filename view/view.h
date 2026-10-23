@@ -20,7 +20,10 @@
  * After the first observation, comm may send SNAPSHOT and ACTIONS
  * again when the published map generation changes. A heartbeat is
  * not a request for that observation, and it gets no reply.
- * The snapshot header carries ruleset_id. HELLO does not.
+ * The snapshot header carries ruleset_id and sim_tick. HELLO
+ * does not. ruleset5 follows the object list with a name table,
+ * then the affordance sets. Every applied ruleset5 action also
+ * produces a RESULT frame.
  * docs/architecture/ruleset.md.
  */
 
@@ -43,7 +46,31 @@ enum proto_view_type {
 	PROTO_VIEW_HINT = 4,
 	PROTO_VIEW_COMMAND = 5,
 	PROTO_VIEW_REJECT = 6,
-	PROTO_VIEW_HEARTBEAT = 7
+	PROTO_VIEW_HEARTBEAT = 7,
+	PROTO_VIEW_RESULT = 8
+};
+
+/* Gameplay outcome of one applied action. REJECT stays the
+ * admission failure (bad token, flood, full queue) that happens
+ * before the slot is applied. RESULT is what apply decided.
+ * OK is success. REJECTED is a move into water, mountain, or
+ * off the grid. NO_TARGET means the target is missing or is the
+ * wrong kind. EMPTY means there is nothing to take or to put.
+ * FULL means an inventory or a store cannot take more.
+ * NO_ACTOR means the account has no player. OUT_OF_RANGE means
+ * the actor is not on the target's cell. NOT_AFFORDED means the
+ * (action, target) pair is not in the published affordance set,
+ * or a listed target failed the occupancy check after publish.
+ */
+enum proto_result_code {
+	PROTO_RESULT_OK = 0,
+	PROTO_RESULT_REJECTED = 1,
+	PROTO_RESULT_NO_TARGET = 2,
+	PROTO_RESULT_EMPTY = 3,
+	PROTO_RESULT_FULL = 4,
+	PROTO_RESULT_NO_ACTOR = 5,
+	PROTO_RESULT_OUT_OF_RANGE = 6,
+	PROTO_RESULT_NOT_AFFORDED = 7
 };
 
 enum proto_view_flags {
@@ -68,15 +95,29 @@ typedef struct proto_view_hello {
 	uint64_t game_id;
 } proto_view_hello;
 
-/* cell_count proto_map_cell records follow, then object_count
- * proto_map_object records. Counts stay within the MAX_ constants.
+/* The frame nbytes is this header. cell_count proto_map_cell
+ * records follow, then object_count proto_map_object records.
+ * Counts stay within the MAX_ constants. When ruleset_id is 5,
+ * a name table follows the objects: proto_view_names, then count
+ * proto_view_name prefixes. Each prefix is followed by len name
+ * bytes and zero pad so the record ends on a 4-byte boundary.
+ * After that table, ruleset5 appends affordance sets:
+ * proto_view_affords, then actor_count actors. Each actor is
+ * proto_view_afford_actor, then action_count actions. Each
+ * action is proto_view_afford_action, then target_count
+ * proto_afford_target records. Those sets are a copy of the
+ * published cache. Other ruleset ids do not append a name table
+ * or affordance sets.
  * A cell has a flags word (map version 2). An object's flags word
  * is the old reserved word. ruleset_id is the small id of the
- * ruleset that produced the observation. 0 names none. 1 is
- * ruleset1. 3 is ruleset3. 4 is ruleset4. PROTO_VIEW_MORE means
- * the view continues in the next snapshot, which carries the same
- * ruleset_id. HELLO does not carry this id.
+ * ruleset that produced the observation. 0 names none. 5 is
+ * ruleset5. sim_tick is the ruleset5 tick that published this
+ * view. reserved is 0. PROTO_VIEW_MORE means the view
+ * continues in the next snapshot, which carries the same
+ * ruleset_id and the same sim_tick. HELLO does not carry this id.
  */
+#define PROTO_VIEW_NAME_MAX PROTO_MAP5_NAME_MAX
+
 typedef struct proto_view_snapshot {
 	uint64_t generation;
 	uint32_t shard_id;
@@ -85,7 +126,44 @@ typedef struct proto_view_snapshot {
 	uint32_t object_count;
 	uint32_t ruleset_id;
 	uint32_t reserved;
+	uint64_t sim_tick;
 } proto_view_snapshot;
+
+/* Present only on a ruleset5 snapshot, after the object records. */
+typedef struct proto_view_names {
+	uint32_t count;
+	uint32_t reserved;
+} proto_view_names;
+
+/* len bytes follow, then (4 - (len % 4)) % 4 zero bytes.
+ * len is at most PROTO_VIEW_NAME_MAX.
+ */
+typedef struct proto_view_name {
+	uint64_t object_id;
+	uint16_t len;
+	uint16_t reserved;
+} proto_view_name;
+
+/* Present only on a ruleset5 snapshot, after the name table.
+ * The live prefix of the cache affordance block. Not a frame.
+ */
+typedef struct proto_view_affords {
+	uint32_t actor_count;
+	uint32_t reserved;
+} proto_view_affords;
+
+typedef struct proto_view_afford_actor {
+	uint64_t actor_id;
+	uint16_t action_count;
+	uint16_t reserved0;
+	uint32_t reserved1;
+} proto_view_afford_actor;
+
+typedef struct proto_view_afford_action {
+	uint16_t action_id;
+	uint16_t target_count;
+	uint32_t reserved;
+} proto_view_afford_action;
 
 /* count uint16_t action ids follow, then pad to 4 bytes. */
 typedef struct proto_view_actions {
@@ -108,5 +186,29 @@ typedef struct proto_view_rejection {
 	uint16_t reserved;
 	uint32_t action_id;
 } proto_view_rejection;
+
+/* PROTO_VIEW_RESULT payload. One applied action. The same fields
+ * as proto_map5_result, so a cache record can be copied onto the
+ * wire. detail is optional and is 0 when it carries nothing.
+ */
+typedef struct proto_view_result {
+	uint64_t seq;
+	uint64_t actor_id;
+	uint64_t target_id;
+	uint16_t action_id;
+	uint16_t result_code; /* proto_result_code */
+	uint32_t detail;
+} proto_view_result;
+
+_Static_assert(sizeof(struct proto_view_snapshot) == 40u, "snapshot");
+_Static_assert(sizeof(struct proto_view_affords) == 8u, "afford header");
+_Static_assert(sizeof(struct proto_view_afford_actor) == 16u, "afford actor");
+_Static_assert(sizeof(struct proto_view_afford_action) == 8u, "afford action");
+_Static_assert(offsetof(struct proto_view_snapshot, sim_tick) == 32u, "sim_tick");
+_Static_assert(sizeof(struct proto_view_result) == sizeof(struct proto_map5_result),
+	       "result matches cache");
+_Static_assert(offsetof(struct proto_view_result, result_code) ==
+		       offsetof(struct proto_map5_result, result_code),
+	       "result code offset");
 
 #endif

@@ -1,7 +1,7 @@
 /* Ruleset contract. The simulation daemon is the mechanism.
  * A ruleset is the policy: the map, the physics, time, and
  * the affordances. Private state stays behind the void pointer.
- * Registration is sim_ruleset1_export. There is no constructor
+ * Registration is the ruleset's export. There is no constructor
  * and no linker-only table. This header is not a ruleset body.
  * docs/architecture/ruleset.md.
  */
@@ -26,8 +26,14 @@ struct sim_ruleset {
 	int (*legal_actions)(const struct proto_map_chunk *image,
 			     uint64_t observer_id,
 			     uint16_t *ids, uint32_t *count);
+	/* persist is 0 or 1. The ruleset remembers it. save runs
+	 * on the world thread. *bytes is NULL when nothing new is
+	 * pending. A non-NULL buffer belongs to the caller. save_result
+	 * runs after the store write. ok is 0 when that write failed.
+	 */
+	void (*set_persist)(int persist);
+	int (*save)(void *state, unsigned char **bytes, size_t *nbytes);
+	void (*save_result)(int ok);
 };
-
-const struct sim_ruleset *sim_ruleset1_export(void);
 
 #endif
