@@ -30,10 +30,14 @@
  *
  * The memfd holds three copies of that image (Front, Back, Flush).
  * The published nbytes is one copy. front_offset selects it.
- * When game.conf says flush=on, a flush thread writes the entity
- * set to a temporary sibling, fsyncs, and renames it over the
- * OBJ5 file. It does not rewrite the MAP5 cells file. The
- * affordance block is not in that file. MySQL is not on that path.
+ * game.conf flush=off writes nothing. flush=objects writes the
+ * entity set to a temporary sibling, fsyncs, and renames it over
+ * the OBJ5 file. flush=on does that and, when a cell changed,
+ * writes the MAP5 cells file the same way. A paired write of both
+ * files leaves a marker, the map path plus PROTO_MAP5_PAIR_SUFFIX,
+ * until both renames have landed. The aside copies use
+ * PROTO_MAP5_PREV_SUFFIX. The affordance block is not in either
+ * file. MySQL is not on that path.
  * The later store-push claim table is lock/lock.h. This cut does
  * not take it. There is no map process and no lock process.
  * docs/architecture/control-region.md and
@@ -73,6 +77,13 @@
  */
 #define PROTO_MAP5_VERSION 5u
 #define PROTO_OBJ5_VERSION 5u
+
+/* Aside copy and in-progress marker for one paired cells-and-entities
+ * flush. The marker name is the map path plus the pair suffix.
+ * The aside name is that file's path plus the prev suffix.
+ */
+#define PROTO_MAP5_PREV_SUFFIX ".prev"
+#define PROTO_MAP5_PAIR_SUFFIX ".pair"
 
 /* Chunk version for an image whose cells carry flags. The shared
  * layout version in common.h stays 1.
