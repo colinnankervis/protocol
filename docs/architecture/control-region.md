@@ -163,13 +163,15 @@ image. An admin tool on the simulation host may.
 Entity flush
 ------------
 
-When `flush=on`, the flush is a thread inside the simulation. The
-world thread copies the entity set, and the flush thread writes
-those bytes to a temporary sibling, fsyncs, and renames that file
-over the `OBJ5` store. It does not rewrite the `MAP5` cells file.
-The world thread mutates only Back. The seqlock section stores
-`front_offset` and does not copy the map. `flush=off` does not
-start the thread. This cut does not take the lock pool below.
+`flush=off` does not start a flush thread. `flush=objects` and
+`flush=on` do. The world thread copies the entity set, and the
+flush thread writes those bytes to a temporary sibling, fsyncs,
+and renames that file over the `OBJ5` store. `flush=on` also
+writes the `MAP5` cells file when a cell changed. A tick that
+writes both plants a marker until both renames have landed. Load
+uses the aside files while that marker exists. The world thread
+mutates only Back. The seqlock section stores `front_offset` and
+does not copy the map. This cut does not take the lock pool below.
 MySQL is not on the world thread or the flush thread. The logging
 thread remains the only database holder, and it stays off this path.
 

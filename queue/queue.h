@@ -15,8 +15,9 @@
  * a player joins or leaves. They are not ACTIONS ids. actor_id
  * on those slots is the authenticated account. ENTER places an
  * object whose id is PROTO_PLAYER_OBJECT_BASE plus that account.
- * With flush off, LEAVE destroys that entity. With flush on,
- * LEAVE keeps it so the account component can be stored.
+ * With flush off, LEAVE destroys that entity. With flush
+ * objects or flush on, LEAVE keeps it so the account component
+ * can be stored.
  *
  * ruleset5 publishes a move only when the destination cell
  * exists, is not terrain_id PROTO_TERRAIN_WATER (1) or

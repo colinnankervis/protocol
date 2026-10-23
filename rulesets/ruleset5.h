@@ -1,6 +1,6 @@
 /* ruleset5. One 10 by 10 chunk. The simulation owns a sparse-set
  * of entities. This header declares the export. It is not a
- * ruleset body. The contract is rulesets/ruleset1.h.
+ * ruleset body. The contract is rulesets/ruleset_contract.h.
  * docs/architecture/ruleset.md.
  *
  * load accepts a cells-only MAP5 file (version 5, reserved count
@@ -9,14 +9,16 @@
  * the entity components. legal_actions offers W, A, S, and D,
  * and offers HARVEST and DEPOSIT when that action would succeed
  * for the observer. The snapshot ruleset_id is 5. set_persist
- * records the game.conf flush switch. save writes the entity
- * set, including the account component, as OBJ5 bytes.
+ * records the game.conf flush switch: 0 off, 1 objects, 2 on.
+ * save writes the entity set, including the account component,
+ * as OBJ5 bytes. save_map writes the MAP5 cells when mode is 2
+ * and a cell has changed.
  */
 
 #ifndef PROTOCOL_RULESET5_H
 #define PROTOCOL_RULESET5_H
 
-#include "rulesets/ruleset1.h"
+#include "rulesets/ruleset_contract.h"
 
 const struct sim_ruleset *sim_ruleset5_export(void);
 
