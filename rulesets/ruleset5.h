@@ -8,7 +8,9 @@
  * MAP1 and MAP2 are not accepted. apply is a thin adapter over
  * the entity components. legal_actions offers W, A, S, and D,
  * and offers HARVEST and DEPOSIT when that action would succeed
- * for the observer. The snapshot ruleset_id is 5.
+ * for the observer. The snapshot ruleset_id is 5. set_persist
+ * records the game.conf flush switch. save writes the entity
+ * set, including the account component, as OBJ5 bytes.
  */
 
 #ifndef PROTOCOL_RULESET5_H

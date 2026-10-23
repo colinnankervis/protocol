@@ -9,7 +9,7 @@
 - map/ is the map memfd image, bound by docs/architecture/control-region.md. map.h remains the layout.
 - lock/ is the store-push claim table, bound by docs/architecture/control-region.md. lock.h remains the layout. It is not a lock process.
 - queue/ is the per-session action queue. The slot layout is queue.h. One session is proto_control_region.session[i].queue. The cap is PROTO_CONTROL_REGION_SESSION_CAP. The rules are view-context.md and control-region.md. Applying a slot and listing legal actions is the ruleset contract, docs/architecture/ruleset.md.
-- rulesets/ is the ruleset contract, bound by docs/architecture/ruleset.md. rulesets/ruleset1.h is the layout. rulesets/ruleset3.h declares sim_ruleset3_export. rulesets/ruleset4.h declares sim_ruleset4_export. rulesets/ruleset5.h declares sim_ruleset5_export. None of those files is a ruleset body.
+- rulesets/ is the ruleset contract, bound by docs/architecture/ruleset.md. rulesets/ruleset1.h is the struct. rulesets/ruleset5.h declares sim_ruleset5_export. Neither file is a ruleset body.
 - auth/, handoff/, log/, mind/, and schedule/ have no anchor yet. Do not invent one in a header.
 - Do not reopen an item marked [rejected] unless the header contradicts it.
 

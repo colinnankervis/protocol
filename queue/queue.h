@@ -8,21 +8,24 @@
  * in region/region.h. One session has one writer.
  * docs/architecture/control-region.md.
  *
- * RIGHT and LEFT are the ids ruleset1 advertises.
- * W, A, S, and D are the ids ruleset3, ruleset4, and ruleset5
- * advertise: up, left, down, and right. HARVEST and DEPOSIT are
- * the ids ruleset5 adds. ENTER and LEAVE are written by the
- * communication daemon when a player joins or leaves. They are
- * not ACTIONS ids. actor_id on those slots is the authenticated
- * account. ENTER places an object whose id is
- * PROTO_PLAYER_OBJECT_BASE plus that account. ruleset1 and
- * ruleset3 remove that object on LEAVE. ruleset4 marks it
- * offline and leaves it in the table. ruleset5 destroys it.
+ * W, A, S, and D are the ids ruleset5 advertises when the
+ * published affordance set has a destination: up, left, down,
+ * and right. HARVEST and DEPOSIT are the ids ruleset5 adds.
+ * ENTER and LEAVE are written by the communication daemon when
+ * a player joins or leaves. They are not ACTIONS ids. actor_id
+ * on those slots is the authenticated account. ENTER places an
+ * object whose id is PROTO_PLAYER_OBJECT_BASE plus that account.
+ * With flush off, LEAVE destroys that entity. With flush on,
+ * LEAVE keeps it so the account component can be stored.
  *
- * ruleset5 rejects a move whose destination cell has terrain_id
- * PROTO_TERRAIN_WATER (1) or PROTO_TERRAIN_MOUNTAIN (5). The
- * position does not change. Coast, plains, and forest are
- * walkable. A destination that is not a cell is also rejected.
+ * ruleset5 publishes a move only when the destination cell
+ * exists, is not terrain_id PROTO_TERRAIN_WATER (1) or
+ * PROTO_TERRAIN_MOUNTAIN (5), and is not occupied by another
+ * entity that has a position. Coast, plains, and forest are
+ * walkable when empty. A move that is not in that published
+ * set fails with PROTO_RESULT_NOT_AFFORDED and does not change
+ * the position. The position also stays when a listed cell
+ * fails those checks after publish.
  */
 
 #ifndef PROTOCOL_QUEUE_H

@@ -11,7 +11,7 @@ Little-endian. Natural alignment. One buffer per message.
 - `proto_frame`, magic `PROTO_VIEW_MAGIC` (`VEW1`), then one payload
 - `proto_view_hello`: `proto_token`, `game_id`
 - `proto_view_actions`: one action id, then that `uint16_t`, then pad to 4 bytes
-- `proto_view_snapshot`: `generation`, `shard_id`, `flags`, `cell_count` 1, `object_count` 1, `ruleset_id`, `reserved` 0, `sim_tick`, then one `proto_map_cell`, then one `proto_map_object`. A ruleset5 fixture continues with `proto_view_names` and one `proto_view_name` plus its bytes and pad.
+- `proto_view_snapshot`: `generation`, `shard_id`, `flags`, `cell_count` 1, `object_count` 1, `ruleset_id`, `reserved` 0, `sim_tick`, then one `proto_map_cell`, then one `proto_map_object`. A ruleset5 fixture continues with `proto_view_names` and one `proto_view_name` plus its bytes and pad, then `proto_view_affords` and that actor's actions and targets.
 - a second snapshot, same `generation`, `PROTO_VIEW_MORE` set on the first
 - `proto_view_command`: `proto_action.seq` 0, `action_id` from the ACTIONS image, `actor_id`, `x`, `y`, `target_id`
 - one command whose `action_id` is not in that ACTIONS image
@@ -28,8 +28,8 @@ Layout
 - `sizeof` and offset of `proto_frame`, `proto_view_hello`, `proto_view_snapshot`, `proto_view_actions`, `proto_view_hint`, `proto_view_command`, `proto_view_rejection`, `proto_view_result`, `proto_view_names`, `proto_view_name`, `proto_map_cell`, `proto_map_object`, `proto_action`
 - multi-byte fields little-endian
 - ACTIONS trailing ids pad to 4 bytes
-- snapshot trailing order is cells, then objects. A ruleset5 snapshot then has the name table. Other ruleset ids stop after the objects.
-- `ruleset_id` follows `object_count`. 0 names no ruleset. 1 is ruleset1. 3 is ruleset3. 4 is ruleset4. 5 is ruleset5. `sim_tick` follows `reserved`. The cell record has a flags word. The object flags word is the old reserved word. HELLO is unchanged. The id is the ruleset contract (`ruleset.md`)
+- snapshot trailing order is cells, then objects. A ruleset5 snapshot then has the name table, then the affordance sets. Other ruleset ids stop after the objects.
+- `ruleset_id` follows `object_count`. 0 names no ruleset. 5 is ruleset5. `sim_tick` follows `reserved`. The cell record has a flags word. The object flags word is the old reserved word. HELLO is unchanged. The id is the ruleset contract (`ruleset.md`)
 - `PROTO_VIEW_RESULT` carries `action_id`, `result_code`, and `detail`. It is distinct from `PROTO_VIEW_REJECT`.
 
 Admission

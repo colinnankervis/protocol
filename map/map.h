@@ -1,22 +1,13 @@
 /* Map chunk. The live cache image in the memfd that communication
  * copies is one concatenated image: this header, then the cells,
- * then the objects. ruleset4 keeps the cells and the objects in
- * two files and reassembles that image on load.
+ * then the objects. ruleset5 keeps the cells in a MAP5 file and
+ * the entities in an OBJ5 sibling, and projects the live image
+ * from that set.
  *
- * PROTO_MAP_MAGIC is MAP1. ruleset1 and ruleset3 require it, and
- * their version field is PROTO_LAYOUT_VERSION (1). A version-1
- * file stores 12-byte cells (PROTO_MAP_CELL_V1_SIZE). On that
- * image, object_count objects follow the cells.
- *
- * PROTO_MAP2_MAGIC is MAP2, the cells-only file ruleset4 loads.
- * Its version field is PROTO_MAP_VERSION (2) because proto_map_cell
- * carries a flags word. The word after cell_count is reserved and
- * zero on that file. No object array follows the cells. The sibling
- * file is PROTO_OBJ_MAGIC (OBJ1), version PROTO_OBJ_VERSION (1):
- * a proto_object_chunk and then object_count proto_map_object
- * records. The live ruleset4 cache is still the concatenated
- * image, with magic MAP2. It reuses the reserved word as the live
- * object count so a view copy can find those objects.
+ * PROTO_MAP_MAGIC is MAP1. PROTO_MAP2_MAGIC is MAP2. ruleset5
+ * does not accept either file. PROTO_MAP_CELL_V1_SIZE is the
+ * 12-byte cell those older files stored. proto_map_cell carries
+ * a flags word. PROTO_OBJ_MAGIC (OBJ1) is the older object sibling.
  *
  * PROTO_MAP5_MAGIC is MAP5, the cells-only file ruleset5 loads.
  * Its version field is PROTO_MAP5_VERSION (5). The cell record is
@@ -25,11 +16,11 @@
  * zero on that file. No object array follows the cells. The
  * sibling is PROTO_OBJ5_MAGIC (OBJ5), version PROTO_OBJ5_VERSION
  * (5): a proto_obj5_chunk, then entity_count variable entity
- * records. The live ruleset5 cache is still one concatenated
- * image, magic MAP5. It reuses the reserved word as the live
- * count of objects that have a position. A fixed trailer after
- * the reserved object slots carries sim_tick, the name and
- * component summary, and the tick's result records.
+ * records. The live cache is one concatenated image, magic MAP5.
+ * It reuses the reserved word as the live count of objects that
+ * have a position. A fixed trailer after the reserved object
+ * slots carries sim_tick, the name and component summary, that
+ * tick's result records, and the affordance block.
  *
  * The simulation is the only writer of cells and objects. The
  * communication daemon reads the cache. It copies one image when
@@ -37,15 +28,14 @@
  * starts at the published front_offset. It does not take the chunk
  * lock to build a view.
  *
- * ruleset4 keeps three copies of that image in the map memfd
- * (Front, Back, Flush). The published nbytes is one copy.
- * front_offset selects it. The flush thread writes the objects to
- * a temporary sibling, fsyncs, and renames it over the OBJ1 file.
- * It does not rewrite the MAP2 cells file. It then clears
- * PROTO_MAP_DIRTY and sets valid_through_unix_ns on the cache.
- * MySQL is not on that path. The later store-push claim table is
- * lock/lock.h. This cut does not take it. There is no map process
- * and no lock process.
+ * The memfd holds three copies of that image (Front, Back, Flush).
+ * The published nbytes is one copy. front_offset selects it.
+ * When game.conf says flush=on, a flush thread writes the entity
+ * set to a temporary sibling, fsyncs, and renames it over the
+ * OBJ5 file. It does not rewrite the MAP5 cells file. The
+ * affordance block is not in that file. MySQL is not on that path.
+ * The later store-push claim table is lock/lock.h. This cut does
+ * not take it. There is no map process and no lock process.
  * docs/architecture/control-region.md and
  * docs/architecture/ruleset.md.
  *
@@ -63,7 +53,7 @@
 
 #define PROTO_MAP_MAGIC PROTO_FOURCC('M', 'A', 'P', '1')
 
-/* Cells-only ruleset4 map. Not accepted by ruleset1 or ruleset3. */
+/* Older cells-only map. ruleset5 does not accept it. */
 #define PROTO_MAP2_MAGIC PROTO_FOURCC('M', 'A', 'P', '2')
 
 /* Sibling object file beside a MAP2 map. */
@@ -72,9 +62,7 @@
 /* Object-file version. Independent of PROTO_LAYOUT_VERSION. */
 #define PROTO_OBJ_VERSION 1u
 
-/* Cells-only ruleset5 map. Not accepted by ruleset1, ruleset3, or
- * ruleset4.
- */
+/* Cells-only ruleset5 map. MAP1 and MAP2 are not accepted. */
 #define PROTO_MAP5_MAGIC PROTO_FOURCC('M', 'A', 'P', '5')
 
 /* Sibling entity file beside a MAP5 map. */
@@ -130,8 +118,8 @@ typedef struct proto_map_chunk {
 	uint64_t generation;
 	uint32_t cell_count;
 	/* MAP1: how many proto_map_object records follow the cells.
-	 * MAP2 on disk: reserved, and the value is zero. The ruleset4
-	 * cache reuses object_count as the live object count.
+	 * MAP2 on disk: reserved, and the value is zero. The live
+	 * MAP5 cache reuses object_count as the positioned-object count.
 	 */
 	union {
 		uint32_t object_count;
@@ -254,6 +242,8 @@ typedef struct proto_obj5_chunk {
  * CAPACITY (5): int32. size 4.
  * INVENTORY (6): uint32 count, then count uint64 entity ids.
  *   size is 4 + 8 * count.
+ * ACCOUNT (7): uint64 account id. size 8. This binds the entity
+ *   to the login account. Kind remains the designation.
  */
 #define PROTO_MAP5_NAME_MAX 32u
 
@@ -263,7 +253,8 @@ enum proto_comp_type {
 	PROTO_COMP_NAME = 3,
 	PROTO_COMP_QUANTITY = 4,
 	PROTO_COMP_CAPACITY = 5,
-	PROTO_COMP_INVENTORY = 6
+	PROTO_COMP_INVENTORY = 6,
+	PROTO_COMP_ACCOUNT = 7
 };
 
 #define PROTO_OBJ5_ENTITY_BYTES 12u
@@ -289,13 +280,24 @@ typedef struct proto_comp_hdr {
 #define PROTO_MAP5_RESULT_CAP 64u
 
 /* Cache trailer header. proto_map5_pub[PROTO_MAP5_OBJECT_CAP]
- * follows, then proto_map5_result[PROTO_MAP5_RESULT_CAP].
- * pub_count and result_count are the live prefixes. A pub record
- * is a positioned entity. quantity or capacity is INT32_MIN when
- * that component is absent. account_id is 0 when the entity is
- * not a player. Contained items have no position and are absent
- * here and from the object array.
+ * follows, then proto_map5_result[PROTO_MAP5_RESULT_CAP], then
+ * one proto_map5_affords block. pub_count and result_count are
+ * the live prefixes. A pub record is a positioned entity.
+ * quantity or capacity is INT32_MIN when that component is
+ * absent. account_id is 0 when the entity is not a player.
+ * Contained items have no position and are absent here and from
+ * the object array.
+ *
+ * The affordance block is a derived cache, not world state. It
+ * is not written to the MAP5 or OBJ5 file. actor_id is the
+ * account. A target with entity_id 0 is the cell (x, y). A
+ * non-zero entity_id is an entity target for a later action.
+ * Spare slots stay zero. actor_count and action_count are the
+ * live prefixes.
  */
+#define PROTO_MAP5_AFFORD_ACTORS 64u
+#define PROTO_MAP5_AFFORD_ACTIONS 8u
+#define PROTO_MAP5_AFFORD_TARGETS 8u
 typedef struct proto_map5_tail {
 	uint64_t sim_tick;
 	uint32_t pub_count;
@@ -331,8 +333,40 @@ typedef struct proto_map5_result {
 	uint32_t detail;
 } proto_map5_result;
 
+/* One legal target. entity_id 0 names the cell (x, y). A later
+ * entity-targeted action sets entity_id and may also set x, y.
+ */
+typedef struct proto_afford_target {
+	uint64_t entity_id;
+	int32_t x;
+	int32_t y;
+} proto_afford_target;
+
+typedef struct proto_map5_afford_action {
+	uint16_t action_id;
+	uint16_t target_count;
+	uint32_t reserved;
+	struct proto_afford_target targets[PROTO_MAP5_AFFORD_TARGETS];
+} proto_map5_afford_action;
+
+typedef struct proto_map5_afford_actor {
+	uint64_t actor_id;
+	uint16_t action_count;
+	uint16_t reserved0;
+	uint32_t reserved1;
+	struct proto_map5_afford_action actions[PROTO_MAP5_AFFORD_ACTIONS];
+} proto_map5_afford_actor;
+
+typedef struct proto_map5_affords {
+	uint32_t actor_count;
+	uint32_t reserved;
+	struct proto_map5_afford_actor actors[PROTO_MAP5_AFFORD_ACTORS];
+} proto_map5_affords;
+
 /* Bytes of one ruleset5 cache image. cell_count is the live
- * cell count. Object slots and the trailer are fixed.
+ * cell count. Object slots, results, and the affordance block
+ * are fixed, so the triple-buffer stride does not change when
+ * a predicate is added.
  */
 static inline size_t proto_map5_image_bytes(uint32_t cell_count)
 {
@@ -341,7 +375,8 @@ static inline size_t proto_map5_image_bytes(uint32_t cell_count)
 	       (size_t)PROTO_MAP5_OBJECT_CAP * sizeof(struct proto_map_object) +
 	       sizeof(struct proto_map5_tail) +
 	       (size_t)PROTO_MAP5_OBJECT_CAP * sizeof(struct proto_map5_pub) +
-	       (size_t)PROTO_MAP5_RESULT_CAP * sizeof(struct proto_map5_result);
+	       (size_t)PROTO_MAP5_RESULT_CAP * sizeof(struct proto_map5_result) +
+	       sizeof(struct proto_map5_affords);
 }
 
 _Static_assert(sizeof(struct proto_map5_chunk) == 48u, "map5 chunk");
@@ -361,6 +396,11 @@ _Static_assert(sizeof(struct proto_map5_tail) == 16u, "map5 tail");
 _Static_assert(sizeof(struct proto_map5_pub) == 80u, "map5 pub");
 _Static_assert(offsetof(struct proto_map5_pub, name) == 48u, "pub name");
 _Static_assert(sizeof(struct proto_map5_result) == 32u, "map5 result");
+_Static_assert(sizeof(struct proto_afford_target) == 16u, "afford target");
+_Static_assert(sizeof(struct proto_map5_afford_action) == 136u, "afford action");
+_Static_assert(sizeof(struct proto_map5_afford_actor) == 1104u, "afford actor");
+_Static_assert(sizeof(struct proto_map5_affords) == 70664u, "afford block");
+_Static_assert(PROTO_MAP5_AFFORD_ACTORS == 64u, "afford actors");
 _Static_assert(PROTO_MAP5_MAGIC != PROTO_MAP_MAGIC, "MAP5 is not MAP1");
 _Static_assert(PROTO_MAP5_MAGIC != PROTO_MAP2_MAGIC, "MAP5 is not MAP2");
 _Static_assert(PROTO_OBJ5_MAGIC != PROTO_OBJ_MAGIC, "OBJ5 is not OBJ1");
