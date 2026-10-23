@@ -23,6 +23,7 @@ A socket message is a `proto_frame` (`common.h`) with magic `PROTO_VIEW_MAGIC` (
 - `PROTO_VIEW_COMMAND` 5
 - `PROTO_VIEW_REJECT` 6
 - `PROTO_VIEW_HEARTBEAT` 7
+- `PROTO_VIEW_RESULT` 8
 
 `proto_view_flags`
 
@@ -36,26 +37,37 @@ A socket message is a `proto_frame` (`common.h`) with magic `PROTO_VIEW_MAGIC` (
 - `PROTO_VIEW_REJECT_BAD_FIELD` 4
 - `PROTO_VIEW_REJECT_QUEUE_FULL` 5
 
+`proto_result_code` is the gameplay outcome on `PROTO_VIEW_RESULT`. `REJECT` stays an admission failure before the slot is applied.
+
+- `PROTO_RESULT_OK` 0
+- `PROTO_RESULT_REJECTED` 1, a move into water, mountain, or off the grid
+- `PROTO_RESULT_NO_TARGET` 2
+- `PROTO_RESULT_EMPTY` 3
+- `PROTO_RESULT_FULL` 4
+- `PROTO_RESULT_NO_ACTOR` 5
+- `PROTO_RESULT_OUT_OF_RANGE` 6
+
 ## Records
 
 Named in `view/view.h`. Layout is that header.
 
 - `proto_view_hello`: `token` (`proto_token`), `game_id`. Comm sends this after the login frame is accepted. The client does not send it. The fill is login.md. The layout is not redefined here.
-- `proto_view_snapshot`: `generation`, `shard_id`, `flags`, `cell_count`, `object_count`, `ruleset_id`, `reserved`. Followed by `cell_count` `proto_map_cell` records, then `object_count` `proto_map_object` records. Counts stay within the MAX_ constants. `ruleset_id` is the small id from the ruleset contract (`ruleset.md`). 0 names no ruleset. 1 is ruleset1. 3 is ruleset3. 4 is ruleset4. `reserved` is 0. A cell has a flags word (`map.h`, map version 2). An object's flags word is the old reserved word. `PROTO_VIEW_MORE` means the view continues in the next snapshot, which carries the same `ruleset_id`. HELLO does not carry this id.
+- `proto_view_snapshot`: `generation`, `shard_id`, `flags`, `cell_count`, `object_count`, `ruleset_id`, `reserved`, `sim_tick`. The frame `nbytes` is this header. `cell_count` `proto_map_cell` records follow, then `object_count` `proto_map_object` records. Counts stay within the MAX_ constants. When `ruleset_id` is 5, a name table follows the objects: `proto_view_names` (`count`, `reserved`), then `count` names. Each name is `proto_view_name` (`object_id`, `len`, `reserved`), then `len` bytes, then zero pad to a 4-byte boundary. `len` is at most `PROTO_VIEW_NAME_MAX`. Other ruleset ids do not append that table. `ruleset_id` is the small id from the ruleset contract (`ruleset.md`). 0 names no ruleset. 1 is ruleset1. 3 is ruleset3. 4 is ruleset4. 5 is ruleset5. `reserved` is 0. `sim_tick` is the ruleset5 tick that published the view. Other rulesets store 0. A cell has a flags word (`map.h`, map version 2). An object's flags word is the old reserved word. `PROTO_VIEW_MORE` means the view continues in the next snapshot, which carries the same `ruleset_id` and the same `sim_tick`. HELLO does not carry this id.
 - `proto_view_actions`: `count`, `reserved`. Followed by `count` `uint16_t` action ids, then pad to 4 bytes.
 - `proto_view_hint`: `hint_id`, `reserved`
 - `proto_view_command`: `action` (`proto_action`). The client sends `seq` as 0. Comm assigns `seq` when it queues the slot.
 - `proto_view_rejection`: `reason` (`proto_view_reject`), `reserved`, `action_id`
+- `proto_view_result`: `seq`, `actor_id`, `target_id`, `action_id`, `result_code` (`proto_result_code`), `detail`. `detail` is the terrain id when a move is rejected for terrain, and 0 otherwise. The frame type is `PROTO_VIEW_RESULT`. ruleset5 emits one for every applied action, including success. It is not an admission `REJECT`.
 - `PROTO_VIEW_HEARTBEAT` has no struct. The frame's `nbytes` is 0.
 
 ## Heartbeat
 
 `PROTO_VIEW_HEARTBEAT` is type 7. `nbytes` is 0. There is no payload and no timestamp in the frame. The client may send it after the view HELLO. Comm treats a well-formed frame as activity. It does not queue the frame, answer it, or list it in ACTIONS. A malformed frame, including a non-zero `nbytes`, is refused like any other bad frame. How long comm waits before it drops an idle socket is the communication daemon's limit. It is not a field in this header.
 
-`proto_action` is defined in `queue/queue.h`: `seq`, `actor_id`, `action_id`, `reserved0`, `reserved1`, `x`, `y`, `target_id`. Not redefined here. A command `action_id` must be one of the ids from the latest ACTIONS message. Which ids are legal for an observer is the ruleset's `legal_actions` (`ruleset.md`). RIGHT is 1 and LEFT is 2. Those are the ids ruleset1 advertises. W is 5, A is 6, S is 7, and D is 8. Those are the ids ruleset3 and ruleset4 advertise: up, left, down, and right. ENTER is 3 and LEAVE is 4. Those two are written by the communication daemon and are not ACTIONS ids. ruleset1 and ruleset3 remove the player object on LEAVE. ruleset4 marks it offline. The per-session queue that holds the action is `proto_control_region.session[i].queue` in the control memfd (`control-region.md`). The cap is `PROTO_CONTROL_REGION_SESSION_CAP`. Applying the slot is the ruleset's `apply`.
+`proto_action` is defined in `queue/queue.h`: `seq`, `actor_id`, `action_id`, `reserved0`, `reserved1`, `x`, `y`, `target_id`. Not redefined here. A command `action_id` must be one of the ids from the latest ACTIONS message. Which ids are legal for an observer is the ruleset's `legal_actions` (`ruleset.md`). RIGHT is 1 and LEFT is 2. Those are the ids ruleset1 advertises. W is 5, A is 6, S is 7, and D is 8. Those are the ids ruleset3, ruleset4, and ruleset5 advertise: up, left, down, and right. HARVEST is 9 and DEPOSIT is 10. Those are the ids ruleset5 adds when the action would succeed. A ruleset5 move into terrain 1 (water) or terrain 5 (mountain) is rejected. ENTER is 3 and LEAVE is 4. Those two are written by the communication daemon and are not ACTIONS ids. ruleset1 and ruleset3 remove the player object on LEAVE. ruleset4 marks it offline. ruleset5 destroys it. The per-session queue that holds the action is `proto_control_region.session[i].queue` in the control memfd (`control-region.md`). The cap is `PROTO_CONTROL_REGION_SESSION_CAP`. Applying the slot is the ruleset's `apply`.
 
 ## Absent from the header
 
 - [open] REMEMBERED. No knowledge state and no `as_of` field on the snapshot or on `proto_map_cell`. Fog is omission: a hidden unit is absent, not flagged.
-- [open] Action-result lifecycle. The header has REJECT only. No queued, started, completed, failed, or interrupted record.
+- [open] Action-result lifecycle past `PROTO_VIEW_RESULT`. The header has an explicit success or failure code for an applied action. It still has no queued, started, interrupted, or cancelled record. Admission failure stays `PROTO_VIEW_REJECT`.
 - [open] Events. No message type and no event record.

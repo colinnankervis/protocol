@@ -121,7 +121,8 @@ A map memfd is `map/map.h`. A `proto_map_chunk` is followed by
 `proto_map_object` records. That concatenated image is what
 communication copies. ruleset4 keeps cells in a `MAP2` file and
 objects in an `OBJ1` sibling, and reassembles them into the image
-on load and for publication. What a cell means, how an action
+on load and for publication. ruleset5 keeps cells in a `MAP5` file
+and entities in an `OBJ5` sibling. What a cell means, how an action
 changes the image, and which actions are legal is the ruleset
 contract (`ruleset.md`). The image layout stays here and in `map.h`.
 
@@ -133,6 +134,17 @@ cells. The sibling is magic `OBJ1`, version 1.
 ruleset4 publishes three copies of one image in the map memfd.
 That cache is magic `MAP2` and its count word is the live object
 count. `nbytes` stays the size of one copy. `front_offset` selects it.
+
+The ruleset5 cells file is magic `MAP5`, version 5. The cell's
+third word is `terrain_id`. The count word is reserved and zero
+on disk, and no objects follow the cells. The sibling is magic
+`OBJ5`, version 5: a 24-byte header, then variable entity records
+(`map.h`). The published cache is magic `MAP5`. Its count word is
+the number of objects that have a position. `PROTO_MAP5_OBJECT_CAP`
+slots are reserved, and a trailer after those slots carries
+`sim_tick`, the component summary, and that tick's result records.
+`nbytes` is one copy, including the trailer. `front_offset` selects
+it. Contained items are not in the object array.
 
 The cache published at ready is larger than the store file by
 `PROTO_CONTROL_REGION_SESSION_CAP` object slots. `object_count` is
@@ -146,10 +158,11 @@ objects. It applies a queued slot through the ruleset
 (`ruleset.md`). The slot layout stays `queue.h`. The
 communication daemon reads the cache. It copies the published
 bytes when `map[i].sequence` is even and unchanged across the
-copy. `generation` on the chunk still increases by one after
-each applied slot, and that value is what the snapshot carries.
-The view snapshot has its own generation field. This file does not
-make them one field.
+copy. For ruleset1, ruleset3, and ruleset4, `generation` on the
+chunk increases by one after each applied slot. For ruleset5 it
+increases by one after the whole tick, together with `sim_tick`.
+The snapshot carries that generation, and a ruleset5 snapshot
+also carries `sim_tick`. This file does not make those one field.
 
 Fog of war is not a field. The communication daemon omits hidden
 units when it builds a view. A player client does not map this

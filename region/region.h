@@ -125,6 +125,10 @@ _Static_assert(PROTO_CONTROL_REGION_MAGIC != PROTO_FOURCC('M', 'A', 'P', '2'),
 	       "distinct from MAP2");
 _Static_assert(PROTO_CONTROL_REGION_MAGIC != PROTO_FOURCC('O', 'B', 'J', '1'),
 	       "distinct from OBJ1");
+_Static_assert(PROTO_CONTROL_REGION_MAGIC != PROTO_FOURCC('M', 'A', 'P', '5'),
+	       "distinct from MAP5");
+_Static_assert(PROTO_CONTROL_REGION_MAGIC != PROTO_FOURCC('O', 'B', 'J', '5'),
+	       "distinct from OBJ5");
 _Static_assert(PROTO_CONTROL_REGION_MAGIC != PROTO_FOURCC('L', 'C', 'K', '1'),
 	       "distinct from LCK1");
 _Static_assert(PROTO_CONTROL_REGION_MAGIC != PROTO_FOURCC('Q', 'U', 'E', '1'),

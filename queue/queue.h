@@ -9,14 +9,20 @@
  * docs/architecture/control-region.md.
  *
  * RIGHT and LEFT are the ids ruleset1 advertises.
- * W, A, S, and D are the ids ruleset3 and ruleset4 advertise:
- * up, left, down, and right. ENTER and LEAVE are written by the
+ * W, A, S, and D are the ids ruleset3, ruleset4, and ruleset5
+ * advertise: up, left, down, and right. HARVEST and DEPOSIT are
+ * the ids ruleset5 adds. ENTER and LEAVE are written by the
  * communication daemon when a player joins or leaves. They are
  * not ACTIONS ids. actor_id on those slots is the authenticated
  * account. ENTER places an object whose id is
  * PROTO_PLAYER_OBJECT_BASE plus that account. ruleset1 and
  * ruleset3 remove that object on LEAVE. ruleset4 marks it
- * offline and leaves it in the table.
+ * offline and leaves it in the table. ruleset5 destroys it.
+ *
+ * ruleset5 rejects a move whose destination cell has terrain_id
+ * PROTO_TERRAIN_WATER (1) or PROTO_TERRAIN_MOUNTAIN (5). The
+ * position does not change. Coast, plains, and forest are
+ * walkable. A destination that is not a cell is also rejected.
  */
 
 #ifndef PROTOCOL_QUEUE_H
@@ -35,6 +41,8 @@
 #define PROTO_ACTION_A 6u /* left, -x */
 #define PROTO_ACTION_S 7u /* down, -y */
 #define PROTO_ACTION_D 8u /* right, +x */
+#define PROTO_ACTION_HARVEST 9u /* ruleset5, entity in target_id */
+#define PROTO_ACTION_DEPOSIT 10u /* ruleset5, storage in target_id */
 
 typedef struct proto_action {
 	uint64_t seq;

@@ -33,7 +33,7 @@ Minds, cultures, and genomes move between train, the historian, and run.
 initializes it and publishes ready. The communication daemon reads
 it and writes `session[i].queue` for the connection it owns. `map/` is the map memfd image.
 What that image means, and which actions are legal, is the ruleset
-contract in `rulesets/ruleset1.h`. `rulesets/ruleset3.h` declares the ruleset3 export. `rulesets/ruleset4.h` declares the ruleset4 export. `docs/architecture/ruleset.md`
+contract in `rulesets/ruleset1.h`. `rulesets/ruleset3.h` declares the ruleset3 export. `rulesets/ruleset4.h` declares the ruleset4 export. `rulesets/ruleset5.h` declares the ruleset5 export. `docs/architecture/ruleset.md`
 describes it. There is no ruleset body in this repository.
 `lock/` is the later store-push claim table and is not a member of
 `region.h`. There is no map process and no lock process. The control
