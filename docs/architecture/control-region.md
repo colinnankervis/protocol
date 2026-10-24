@@ -133,10 +133,13 @@ on disk, and no objects follow the cells. The sibling is magic
 the number of objects that have a position. `PROTO_MAP5_OBJECT_CAP`
 slots are reserved, and a trailer after those slots carries
 `sim_tick`, the component summary, that tick's result records,
-and the fixed affordance block. `nbytes` is one copy, including
-the trailer. `front_offset` selects it. Contained items are not
-in the object array. The affordance block is not written to the
-MAP5 or OBJ5 file.
+the fixed affordance block, and the cargo block. `nbytes` is one
+copy, including the trailer. `front_offset` selects it. Contained
+items are not in the object array. The affordance block and the
+cargo block are not written to the MAP5 or OBJ5 file. The memfd
+afford block is unfiltered. Omitting another actor's DEPOSIT
+action is a wire rule, not a region-size change. The region size
+stays 666872.
 
 The cache published at ready is larger than the store file by
 `PROTO_CONTROL_REGION_SESSION_CAP` object slots. `object_count` is

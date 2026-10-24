@@ -22,8 +22,8 @@
  * not a request for that observation, and it gets no reply.
  * The snapshot header carries ruleset_id and sim_tick. HELLO
  * does not. ruleset5 follows the object list with a name table,
- * then the affordance sets. Every applied ruleset5 action also
- * produces a RESULT frame.
+ * then the affordance sets, then that account's cargo section.
+ * Every applied ruleset5 action also produces a RESULT frame.
  * docs/architecture/ruleset.md.
  */
 
@@ -54,14 +54,24 @@ enum proto_view_type {
  * admission failure (bad token, flood, full queue) that happens
  * before the slot is applied. RESULT is what apply decided.
  * OK is success. REJECTED is a move into water, mountain, or
- * off the grid. NO_TARGET means the target is missing or is the
- * wrong kind. EMPTY means there is nothing to take or to put.
- * FULL means an inventory or a store cannot take more.
- * NO_ACTOR means the account has no player. OUT_OF_RANGE means
- * the actor is more than one cell from the target. Distance is
- * Chebyshev: the actor's cell and the eight neighbors are in
- * range. NOT_AFFORDED means the (action, target) pair is not in
- * the published affordance set, or a listed cell became occupied.
+ * off the grid. Deposit returns REJECTED with detail 0 only
+ * when the restore insert fails and the id is not back in the
+ * player list. Off-grid movement keeps REJECTED detail 0.
+ * action_id distinguishes them. Water and mountain still carry
+ * the terrain id in detail. NO_TARGET means the target is
+ * missing or is the wrong kind. EMPTY means there is nothing
+ * to take. It is the harvest code for a deer at quantity 0.
+ * Deposit of an id that is not in the pack is NOT_AFFORDED,
+ * not EMPTY. FULL means an inventory or a store cannot take
+ * more. NO_ACTOR means the account has no player.
+ * OUT_OF_RANGE means the actor is more than one cell from the
+ * target. Distance is Chebyshev: the actor's cell and the
+ * eight neighbors are in range. Deposit does not return
+ * OUT_OF_RANGE. NOT_AFFORDED means the (action, target) pair
+ * is not in the published affordance set, a listed cell became
+ * occupied, or a deposit whose hall count is not exactly one.
+ * detail on harvest and deposit is 0, including the deposit
+ * REJECTED case above.
  */
 enum proto_result_code {
 	PROTO_RESULT_OK = 0,
@@ -106,9 +116,17 @@ typedef struct proto_view_hello {
  * proto_view_affords, then actor_count actors. Each actor is
  * proto_view_afford_actor, then action_count actions. Each
  * action is proto_view_afford_action, then target_count
- * proto_afford_target records. Those sets are a copy of the
- * published cache. Other ruleset ids do not append a name table
- * or affordance sets.
+ * proto_afford_target records. action_count is the number of
+ * action records that follow that actor header. The wire copy
+ * omits another actor's entire DEPOSIT action, so that actor's
+ * action_count can be lower than the cache count. The owning
+ * account still receives its own deposit targets. After those
+ * sets, ruleset5 appends one cargo section: proto_view_cargo,
+ * then count proto_view_cargo_item records. Each item is
+ * followed by name_len bytes and zero pad to a 4-byte boundary.
+ * Count 0 is the 16-byte header and no items. Other ruleset ids
+ * do not append a name table, affordance sets, or a cargo
+ * section.
  * A cell has a flags word (map version 2). An object's flags word
  * is the old reserved word. ruleset_id is the small id of the
  * ruleset that produced the observation. 0 names none. 5 is
@@ -166,6 +184,27 @@ typedef struct proto_view_afford_action {
 	uint32_t reserved;
 } proto_view_afford_action;
 
+/* Present only on a ruleset5 snapshot, after the last affordance
+ * target. account_id is the authenticated observer, including
+ * when count is 0. cap is 8. name_len bytes follow each item,
+ * then (4 - (name_len % 4)) % 4 zero bytes. name_len is at most
+ * PROTO_VIEW_NAME_MAX. reserved0 and reserved1 are 0.
+ */
+typedef struct proto_view_cargo {
+	uint64_t account_id;
+	uint32_t count;
+	uint32_t cap;
+} proto_view_cargo;
+
+typedef struct proto_view_cargo_item {
+	uint64_t object_id;
+	uint32_t designation_id;
+	int32_t quantity;
+	uint16_t name_len;
+	uint16_t reserved0;
+	uint32_t reserved1;
+} proto_view_cargo_item;
+
 /* count uint16_t action ids follow, then pad to 4 bytes. */
 typedef struct proto_view_actions {
 	uint32_t count;
@@ -205,6 +244,11 @@ _Static_assert(sizeof(struct proto_view_snapshot) == 40u, "snapshot");
 _Static_assert(sizeof(struct proto_view_affords) == 8u, "afford header");
 _Static_assert(sizeof(struct proto_view_afford_actor) == 16u, "afford actor");
 _Static_assert(sizeof(struct proto_view_afford_action) == 8u, "afford action");
+_Static_assert(sizeof(struct proto_view_cargo) == 16u, "view cargo");
+_Static_assert(offsetof(struct proto_view_cargo, count) == 8u, "view cargo count");
+_Static_assert(sizeof(struct proto_view_cargo_item) == 24u, "view cargo item");
+_Static_assert(offsetof(struct proto_view_cargo_item, name_len) == 16u, "view cargo name");
+_Static_assert(offsetof(struct proto_view_cargo_item, reserved1) == 20u, "view cargo pad");
 _Static_assert(offsetof(struct proto_view_snapshot, sim_tick) == 32u, "sim_tick");
 _Static_assert(sizeof(struct proto_view_result) == sizeof(struct proto_map5_result),
 	       "result matches cache");

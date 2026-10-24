@@ -8,8 +8,11 @@
  * MAP1 and MAP2 are not accepted. apply is a thin adapter over
  * the entity components. legal_actions offers W, A, S, and D
  * when the destination cell looks enterable, and offers HARVEST
- * and DEPOSIT when that entity is within Chebyshev distance 1
- * and the action would succeed. The snapshot ruleset_id is 5.
+ * when that entity is within Chebyshev distance 1 and the action
+ * would succeed. It offers DEPOSIT when exactly one hall is in
+ * that range and a carried item would be accepted. The snapshot
+ * ruleset_id is 5. A ruleset5 snapshot appends that account's
+ * cargo section after the affordance sets.
  * set_persist records the game.conf flush switch: 0 off, 1 objects,
  * 2 on.
  * save writes the entity set, including the account component,

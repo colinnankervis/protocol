@@ -152,6 +152,7 @@ typedef struct proto_map_cell {
 
 /* Follows the cells, object_count times. flags is the same width as
  * the old reserved word, so an older object record still parses.
+ * This record does not carry quantity or inventory.
  */
 typedef struct proto_map_object {
 	uint64_t object_id;
@@ -292,21 +293,27 @@ typedef struct proto_comp_hdr {
 
 /* Cache trailer header. proto_map5_pub[PROTO_MAP5_OBJECT_CAP]
  * follows, then proto_map5_result[PROTO_MAP5_RESULT_CAP], then
- * one proto_map5_affords block. pub_count and result_count are
- * the live prefixes. A pub record is a positioned entity.
- * quantity or capacity is INT32_MIN when that component is
- * absent. account_id is 0 when the entity is not a player.
- * Contained items have no position and are absent here and from
- * the object array.
+ * one proto_map5_affords block, then one proto_map5_cargos
+ * block. pub_count and result_count are the live prefixes. A
+ * pub record is a positioned entity. quantity or capacity is
+ * INT32_MIN when that component is absent. account_id is 0
+ * when the entity is not a player. Contained items have no
+ * position and are absent here and from the object array.
  *
  * The affordance block is a derived cache, not world state. It
  * is not written to the MAP5 or OBJ5 file. actor_id is the
- * account. A target with entity_id 0 is the cell (x, y). A
- * non-zero entity_id is a harvest or deposit target, and x, y
- * are that entity's cell. Range for those two is Chebyshev
- * distance at most 1.
+ * account. A target with entity_id 0 is the cell (x, y).
+ * Harvest sets entity_id and that entity's cell. Deposit sets
+ * entity_id to the carried item and x, y to the hall cell.
+ * Range for those two is Chebyshev distance at most 1.
  * Spare slots stay zero. actor_count and action_count are the
- * live prefixes.
+ * live prefixes. The memfd copy is unfiltered. The wire copy
+ * omits another actor's DEPOSIT action.
+ *
+ * The cargo block follows the affordance block. It is derived
+ * cache, not part of the MAP5 or OBJ5 file. A pack's account_id
+ * is the player account. Items in a pack are contained entities
+ * and are absent from the object array and from proto_map5_pub.
  */
 #define PROTO_MAP5_AFFORD_ACTORS 64u
 #define PROTO_MAP5_AFFORD_ACTIONS 8u
@@ -347,7 +354,9 @@ typedef struct proto_map5_result {
 } proto_map5_result;
 
 /* One legal target. entity_id 0 names the cell (x, y). Harvest
- * and deposit set entity_id and that entity's cell.
+ * sets entity_id and that entity's cell. Deposit sets entity_id
+ * to the carried item, which has no cell, and sets x, y to the
+ * hall cell.
  */
 typedef struct proto_afford_target {
 	uint64_t entity_id;
@@ -376,10 +385,37 @@ typedef struct proto_map5_affords {
 	struct proto_map5_afford_actor actors[PROTO_MAP5_AFFORD_ACTORS];
 } proto_map5_affords;
 
+/* ECS_INV_CAP. Not a new cap. */
+#define PROTO_MAP5_CARGO_CAP 8u
+/* ECS_ACCT_CAP. Every player pack, including accounts with no socket. */
+#define PROTO_MAP5_CARGO_PACKS 128u
+
+typedef struct proto_map5_cargo_item {
+	uint64_t object_id;
+	uint32_t designation_id;
+	int32_t quantity;
+	uint16_t name_len;
+	uint16_t reserved; /* 0 */
+	char name[PROTO_MAP5_NAME_MAX]; /* 32 bytes, offset 20 */
+} proto_map5_cargo_item;
+
+typedef struct proto_map5_cargo_pack {
+	uint64_t account_id;
+	uint32_t count;
+	uint32_t cap; /* always PROTO_MAP5_CARGO_CAP */
+	struct proto_map5_cargo_item items[PROTO_MAP5_CARGO_CAP];
+} proto_map5_cargo_pack;
+
+typedef struct proto_map5_cargos {
+	uint32_t pack_count;
+	uint32_t reserved; /* 0 */
+	struct proto_map5_cargo_pack packs[PROTO_MAP5_CARGO_PACKS];
+} proto_map5_cargos;
+
 /* Bytes of one ruleset5 cache image. cell_count is the live
- * cell count. Object slots, results, and the affordance block
- * are fixed, so the triple-buffer stride does not change when
- * a predicate is added.
+ * cell count. Object slots, results, the affordance block, and
+ * the cargo block are fixed, so the triple-buffer stride does
+ * not change when a predicate is added.
  */
 static inline size_t proto_map5_image_bytes(uint32_t cell_count)
 {
@@ -389,7 +425,8 @@ static inline size_t proto_map5_image_bytes(uint32_t cell_count)
 	       sizeof(struct proto_map5_tail) +
 	       (size_t)PROTO_MAP5_OBJECT_CAP * sizeof(struct proto_map5_pub) +
 	       (size_t)PROTO_MAP5_RESULT_CAP * sizeof(struct proto_map5_result) +
-	       sizeof(struct proto_map5_affords);
+	       sizeof(struct proto_map5_affords) +
+	       sizeof(struct proto_map5_cargos);
 }
 
 _Static_assert(sizeof(struct proto_map5_chunk) == 48u, "map5 chunk");
@@ -414,6 +451,14 @@ _Static_assert(sizeof(struct proto_map5_afford_action) == 136u, "afford action")
 _Static_assert(sizeof(struct proto_map5_afford_actor) == 1104u, "afford actor");
 _Static_assert(sizeof(struct proto_map5_affords) == 70664u, "afford block");
 _Static_assert(PROTO_MAP5_AFFORD_ACTORS == 64u, "afford actors");
+_Static_assert(sizeof(struct proto_map5_cargo_item) == 56u, "cargo item");
+_Static_assert(offsetof(struct proto_map5_cargo_item, name) == 20u, "cargo name");
+_Static_assert(sizeof(struct proto_map5_cargo_pack) == 464u, "cargo pack");
+_Static_assert(offsetof(struct proto_map5_cargo_pack, items) == 16u, "cargo items");
+_Static_assert(sizeof(struct proto_map5_cargos) == 59400u, "cargo block");
+_Static_assert(offsetof(struct proto_map5_cargos, packs) == 8u, "cargo packs");
+_Static_assert(PROTO_MAP5_CARGO_CAP == 8u, "cargo cap");
+_Static_assert(PROTO_MAP5_CARGO_PACKS == 128u, "cargo packs cap");
 _Static_assert(PROTO_MAP5_MAGIC != PROTO_MAP_MAGIC, "MAP5 is not MAP1");
 _Static_assert(PROTO_MAP5_MAGIC != PROTO_MAP2_MAGIC, "MAP5 is not MAP2");
 _Static_assert(PROTO_OBJ5_MAGIC != PROTO_OBJ_MAGIC, "OBJ5 is not OBJ1");

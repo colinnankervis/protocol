@@ -40,8 +40,7 @@
 #define PROTO_QUEUE_MAGIC PROTO_FOURCC('Q', 'U', 'E', '1')
 #define PROTO_QUEUE_CAP 256u
 
-#define PROTO_ACTION_RIGHT 1u
-#define PROTO_ACTION_LEFT 2u
+/* Action ids 1 and 2 are retired and must stay unused. */
 #define PROTO_ACTION_ENTER 3u
 #define PROTO_ACTION_LEAVE 4u
 #define PROTO_ACTION_W 5u /* up, +y */
@@ -49,7 +48,7 @@
 #define PROTO_ACTION_S 7u /* down, -y */
 #define PROTO_ACTION_D 8u /* right, +x */
 #define PROTO_ACTION_HARVEST 9u /* ruleset5, entity in target_id */
-#define PROTO_ACTION_DEPOSIT 10u /* ruleset5, storage in target_id */
+#define PROTO_ACTION_DEPOSIT 10u /* ruleset5, carried item in target_id; x and y are 0 */
 
 typedef struct proto_action {
 	uint64_t seq;
