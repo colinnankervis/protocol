@@ -302,7 +302,9 @@ typedef struct proto_comp_hdr {
  * The affordance block is a derived cache, not world state. It
  * is not written to the MAP5 or OBJ5 file. actor_id is the
  * account. A target with entity_id 0 is the cell (x, y). A
- * non-zero entity_id is an entity target for a later action.
+ * non-zero entity_id is a harvest or deposit target, and x, y
+ * are that entity's cell. Range for those two is Chebyshev
+ * distance at most 1.
  * Spare slots stay zero. actor_count and action_count are the
  * live prefixes.
  */
@@ -344,8 +346,8 @@ typedef struct proto_map5_result {
 	uint32_t detail;
 } proto_map5_result;
 
-/* One legal target. entity_id 0 names the cell (x, y). A later
- * entity-targeted action sets entity_id and may also set x, y.
+/* One legal target. entity_id 0 names the cell (x, y). Harvest
+ * and deposit set entity_id and that entity's cell.
  */
 typedef struct proto_afford_target {
 	uint64_t entity_id;

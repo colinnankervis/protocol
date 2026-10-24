@@ -58,9 +58,10 @@ enum proto_view_type {
  * wrong kind. EMPTY means there is nothing to take or to put.
  * FULL means an inventory or a store cannot take more.
  * NO_ACTOR means the account has no player. OUT_OF_RANGE means
- * the actor is not on the target's cell. NOT_AFFORDED means the
- * (action, target) pair is not in the published affordance set,
- * or a listed target failed the occupancy check after publish.
+ * the actor is more than one cell from the target. Distance is
+ * Chebyshev: the actor's cell and the eight neighbors are in
+ * range. NOT_AFFORDED means the (action, target) pair is not in
+ * the published affordance set, or a listed cell became occupied.
  */
 enum proto_result_code {
 	PROTO_RESULT_OK = 0,
