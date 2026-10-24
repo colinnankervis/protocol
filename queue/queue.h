@@ -10,7 +10,10 @@
  *
  * W, A, S, and D are the ids ruleset5 advertises when the
  * published affordance set has a destination: up, left, down,
- * and right. HARVEST and DEPOSIT are the ids ruleset5 adds.
+ * and right. HARVEST and DEPOSIT are the ids ruleset5 adds
+ * when the published set names that entity. Range is Chebyshev
+ * distance at most 1. A harvest or deposit that is absent from
+ * the set fails with PROTO_RESULT_NOT_AFFORDED.
  * ENTER and LEAVE are written by the communication daemon when
  * a player joins or leaves. They are not ACTIONS ids. actor_id
  * on those slots is the authenticated account. ENTER places an

@@ -6,10 +6,12 @@
  * load accepts a cells-only MAP5 file (version 5, reserved count
  * word, no objects after the cells) and a sibling OBJ5 file.
  * MAP1 and MAP2 are not accepted. apply is a thin adapter over
- * the entity components. legal_actions offers W, A, S, and D,
- * and offers HARVEST and DEPOSIT when that action would succeed
- * for the observer. The snapshot ruleset_id is 5. set_persist
- * records the game.conf flush switch: 0 off, 1 objects, 2 on.
+ * the entity components. legal_actions offers W, A, S, and D
+ * when the destination cell looks enterable, and offers HARVEST
+ * and DEPOSIT when that entity is within Chebyshev distance 1
+ * and the action would succeed. The snapshot ruleset_id is 5.
+ * set_persist records the game.conf flush switch: 0 off, 1 objects,
+ * 2 on.
  * save writes the entity set, including the account component,
  * as OBJ5 bytes. save_map writes the MAP5 cells when mode is 2
  * and a cell has changed.
