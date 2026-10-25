@@ -12,7 +12,7 @@
 #include "map/map.h"
 #include "queue/queue.h"
 
-#define SIM_RULESET_VERSION 1u
+#define SIM_RULESET_VERSION 2u
 
 struct sim_ruleset {
 	uint32_t version;
@@ -26,18 +26,15 @@ struct sim_ruleset {
 	int (*legal_actions)(const struct proto_map_chunk *image,
 			     uint64_t observer_id,
 			     uint16_t *ids, uint32_t *count);
-	/* mode 0 writes nothing. mode 1 writes the entity file.
-	 * mode 2 also writes the cells file when a cell changed.
-	 * save and save_map run on the world thread. *bytes is NULL
-	 * when that file has nothing new. The caller owns a non-NULL
-	 * buffer. save_result and save_map_result run after the
-	 * matching write. ok is 0 when that write failed.
+	/* mode 0 writes nothing. mode 1 writes one STR5 file: the
+	 * cells and the entities together. save runs on the world
+	 * thread. *bytes is NULL when the file has nothing new.
+	 * The caller owns a non-NULL buffer. save_result runs after
+	 * the write. ok is 0 when that write failed.
 	 */
 	void (*set_persist)(int mode);
 	int (*save)(void *state, unsigned char **bytes, size_t *nbytes);
 	void (*save_result)(int ok);
-	int (*save_map)(void *state, unsigned char **bytes, size_t *nbytes);
-	void (*save_map_result)(int ok);
 };
 
 #endif

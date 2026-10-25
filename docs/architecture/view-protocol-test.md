@@ -11,7 +11,7 @@ Little-endian. Natural alignment. One buffer per message.
 - `proto_frame`, magic `PROTO_VIEW_MAGIC` (`VEW1`), then one payload
 - `proto_view_hello`: `proto_token`, `game_id`
 - `proto_view_actions`: one action id, then that `uint16_t`, then pad to 4 bytes
-- `proto_view_snapshot`: `generation`, `shard_id`, `flags`, `cell_count` 1, `object_count` 1, `ruleset_id`, `reserved` 0, `sim_tick`, then one `proto_map_cell`, then one `proto_map_object`. A ruleset5 fixture continues with `proto_view_names` and one `proto_view_name` plus its bytes and pad, then `proto_view_affords` and that actor's actions and targets, then `proto_view_cargo`. Count 0, 16 bytes, `cap` 8, the fixture account id, and no items is a legal minimum cargo section.
+- `proto_view_snapshot`: `generation`, `flags`, `cell_count` 1, `object_count` 1, `ruleset_id`, `reserved` 0, `sim_tick`, then one `proto_map_cell`, then one `proto_map_object`. A ruleset5 fixture continues with `proto_view_names` and one `proto_view_name` plus its bytes and pad, then `proto_view_affords` and that actor's actions and targets, then `proto_view_cargo`. Count 0, 16 bytes, `cap` 8, the fixture account id, and no items is a legal minimum cargo section.
 - a second snapshot, same `generation`, `PROTO_VIEW_MORE` set on the first
 - `proto_view_command`: `proto_action.seq` 0, `action_id` from the ACTIONS image, `actor_id`, `x`, `y`, `target_id`
 - one command whose `action_id` is not in that ACTIONS image

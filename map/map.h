@@ -1,22 +1,23 @@
 /* Map chunk. The live cache image in the memfd that communication
  * copies is one concatenated image: this header, then the cells,
- * then the objects. ruleset5 keeps the cells in a MAP5 file and
- * the entities in an OBJ5 sibling, and projects the live image
- * from that set.
+ * then the objects. The disk file is one STR5 store at the map
+ * path. Section 1 is a MAP5 cells image. Section 2 is an OBJ5
+ * entity image. The ruleset projects the live image from that set.
  *
  * PROTO_MAP_MAGIC is MAP1. PROTO_MAP2_MAGIC is MAP2. ruleset5
  * does not accept either file. PROTO_MAP_CELL_V1_SIZE is the
  * 12-byte cell those older files stored. proto_map_cell carries
- * a flags word. PROTO_OBJ_MAGIC (OBJ1) is the older object sibling.
+ * a flags word. PROTO_OBJ_MAGIC (OBJ1) is the older object file.
  *
- * PROTO_MAP5_MAGIC is MAP5, the cells-only file ruleset5 loads.
- * Its version field is PROTO_MAP5_VERSION (5). The cell record is
- * proto_map5_cell: x, y, terrain_id, flags. terrain_id 1 is water
- * and 5 is mountain. The word after cell_count is reserved and
- * zero on that file. No object array follows the cells. The
- * sibling is PROTO_OBJ5_MAGIC (OBJ5), version PROTO_OBJ5_VERSION
- * (5): a proto_obj5_chunk, then entity_count variable entity
- * records. The live cache is one concatenated image, magic MAP5.
+ * PROTO_MAP5_MAGIC is MAP5, the cells section inside the store.
+ * Its version field is PROTO_MAP5_VERSION (6). The header is 32
+ * bytes. The cell record is proto_map5_cell: x, y, terrain_id,
+ * flags. terrain_id 1 is water and 5 is mountain. The word after
+ * cell_count is reserved and zero in that section. No object
+ * array follows the cells.
+ * PROTO_OBJ5_MAGIC (OBJ5), version PROTO_OBJ5_VERSION (5), is the
+ * entity section: a proto_obj5_chunk, then entity_count variable
+ * entity records. The live cache is one concatenated image, magic MAP5.
  * It reuses the reserved word as the live count of objects that
  * have a position. A fixed trailer after the reserved object
  * slots carries sim_tick, the name and component summary, that
@@ -30,14 +31,13 @@
  *
  * The memfd holds three copies of that image (Front, Back, Flush).
  * The published nbytes is one copy. front_offset selects it.
- * game.conf flush=off writes nothing. flush=objects writes the
- * entity set to a temporary sibling, fsyncs, and renames it over
- * the OBJ5 file. flush=on does that and, when a cell changed,
- * writes the MAP5 cells file the same way. A paired write of both
- * files leaves a marker, the map path plus PROTO_MAP5_PAIR_SUFFIX,
- * until both renames have landed. The aside copies use
- * PROTO_MAP5_PREV_SUFFIX. The affordance block is not in either
- * file. MySQL is not on that path.
+ * game.conf flush=off writes nothing. flush=on writes one STR5
+ * file at the map path: a section directory, then the MAP5 cells
+ * and the OBJ5 entities. The write is path.tmp, an fsync, and a
+ * rename over that path. A missing flush key is off. The value
+ * objects is not accepted. Any other magic fails the load. The
+ * affordance block is not in the file.
+ * MySQL is not on that path.
  * The later store-push claim table is lock/lock.h. This cut does
  * not take it. There is no map process and no lock process.
  * docs/architecture/control-region.md and
@@ -60,30 +60,48 @@
 /* Older cells-only map. ruleset5 does not accept it. */
 #define PROTO_MAP2_MAGIC PROTO_FOURCC('M', 'A', 'P', '2')
 
-/* Sibling object file beside a MAP2 map. */
+/* Older object file beside a MAP2 map. ruleset5 does not accept it. */
 #define PROTO_OBJ_MAGIC PROTO_FOURCC('O', 'B', 'J', '1')
 
 /* Object-file version. Independent of PROTO_LAYOUT_VERSION. */
 #define PROTO_OBJ_VERSION 1u
 
-/* Cells-only ruleset5 map. MAP1 and MAP2 are not accepted. */
+/* Cells image inside an STR5 store. MAP1 and MAP2 are not accepted. */
 #define PROTO_MAP5_MAGIC PROTO_FOURCC('M', 'A', 'P', '5')
 
-/* Sibling entity file beside a MAP5 map. */
+/* Entity image inside an STR5 store. */
 #define PROTO_OBJ5_MAGIC PROTO_FOURCC('O', 'B', 'J', '5')
 
 /* ruleset5 file versions. Independent of PROTO_LAYOUT_VERSION and
  * of PROTO_MAP_VERSION.
  */
-#define PROTO_MAP5_VERSION 5u
+#define PROTO_MAP5_VERSION 6u
 #define PROTO_OBJ5_VERSION 5u
 
-/* Aside copy and in-progress marker for one paired cells-and-entities
- * flush. The marker name is the map path plus the pair suffix.
- * The aside name is that file's path plus the prev suffix.
+/* One file for a map. Section 1 is a MAP5 cells image. Section 2
+ * is an OBJ5 entity image. Section type 3 is reserved for a future
+ * player record. This version does not write it.
  */
-#define PROTO_MAP5_PREV_SUFFIX ".prev"
-#define PROTO_MAP5_PAIR_SUFFIX ".pair"
+#define PROTO_STORE5_MAGIC PROTO_FOURCC('S', 'T', 'R', '5')
+#define PROTO_STORE5_VERSION 1u
+#define PROTO_STORE5_CELLS 1u
+#define PROTO_STORE5_ENTITIES 2u
+
+typedef struct proto_store5_hdr {
+	uint32_t magic;
+	uint16_t version;
+	uint16_t section_count;
+	uint32_t flags;
+	uint32_t reserved;
+} proto_store5_hdr;
+
+typedef struct proto_store5_section {
+	uint16_t type;
+	uint16_t reserved0;
+	uint32_t reserved1;
+	uint64_t offset;
+	uint64_t length;
+} proto_store5_section;
 
 /* Chunk version for an image whose cells carry flags. The shared
  * layout version in common.h stays 1.
@@ -112,21 +130,15 @@ enum proto_map_flags {
 	PROTO_MAP_DIRTY = 1u << 0
 };
 
-/* Player objects (id >= PROTO_PLAYER_OBJECT_BASE) use this.
- * Scenery and decoration ignore it in this cut. The bit means the
- * player has left and the object stays at its saved coordinates.
+/* 32 bytes. generation is at offset 8. The word after cell_count
+ * is the live object count in the cache and zero in a cells section.
  */
-#define PROTO_MAP_OBJECT_OFFLINE (1u << 0)
-
 typedef struct proto_map_chunk {
 	uint32_t magic;
 	uint16_t version;
 	uint16_t reserved0;
-	int32_t chunk_x;
-	int32_t chunk_y;
-	uint32_t shard_id;
-	uint32_t flags;
 	uint64_t generation;
+	uint32_t flags;
 	uint32_t cell_count;
 	/* MAP1: how many proto_map_object records follow the cells.
 	 * MAP2 on disk: reserved, and the value is zero. The live
@@ -136,7 +148,6 @@ typedef struct proto_map_chunk {
 		uint32_t object_count;
 		uint32_t objects_reserved;
 	};
-	uint64_t valid_through_unix_ns;
 } proto_map_chunk;
 
 /* Follows the chunk header, cell_count times. flags holds inherent
@@ -162,7 +173,7 @@ typedef struct proto_map_object {
 	uint32_t flags;
 } proto_map_object;
 
-/* OBJ1 sibling. object_count proto_map_object records follow.
+/* OBJ1 object file. object_count proto_map_object records follow.
  * generation is this file's own counter.
  */
 typedef struct proto_object_chunk {
@@ -175,22 +186,24 @@ typedef struct proto_object_chunk {
 	uint32_t reserved2;
 } proto_object_chunk;
 
-_Static_assert(sizeof(struct proto_map_chunk) == 48u, "map chunk header");
+_Static_assert(sizeof(struct proto_map_chunk) == 32u, "map chunk header");
 _Static_assert(sizeof(struct proto_map_cell) == 16u, "map cell");
 _Static_assert(PROTO_MAP_CELL_V1_SIZE == 12u, "version-1 cell");
 _Static_assert(sizeof(struct proto_map_object) == 24u, "map object");
 _Static_assert(sizeof(struct proto_object_chunk) == 24u, "object chunk");
 _Static_assert(offsetof(struct proto_map_cell, flags) == 12u, "cell flags");
 _Static_assert(offsetof(struct proto_map_object, flags) == 20u, "object flags");
-_Static_assert(offsetof(struct proto_map_chunk, object_count) == 36u, "count word");
+_Static_assert(offsetof(struct proto_map_chunk, generation) == 8u, "generation");
+_Static_assert(offsetof(struct proto_map_chunk, cell_count) == 20u, "cell count");
+_Static_assert(offsetof(struct proto_map_chunk, object_count) == 24u, "count word");
 _Static_assert(offsetof(struct proto_object_chunk, object_count) == 8u, "obj count");
 _Static_assert(offsetof(struct proto_object_chunk, generation) == 12u, "obj generation");
 _Static_assert(PROTO_MAP2_MAGIC != PROTO_MAP_MAGIC, "MAP2 is not MAP1");
 _Static_assert(PROTO_OBJ_MAGIC != PROTO_MAP_MAGIC, "OBJ1 is not MAP1");
 _Static_assert(PROTO_OBJ_MAGIC != PROTO_MAP2_MAGIC, "OBJ1 is not MAP2");
 
-/* MAP5 chunk. Same 48-byte shape as proto_map_chunk. On disk the
- * word after cell_count is zero and no objects follow the cells.
+/* MAP5 chunk. Same 32-byte shape as proto_map_chunk. In the cells
+ * section the word after cell_count is zero and no objects follow.
  * The ruleset5 cache reuses object_count as the number of
  * positioned objects packed at the start of the object slots.
  */
@@ -198,17 +211,13 @@ typedef struct proto_map5_chunk {
 	uint32_t magic;
 	uint16_t version;
 	uint16_t reserved0;
-	int32_t chunk_x;
-	int32_t chunk_y;
-	uint32_t shard_id;
-	uint32_t flags;
 	uint64_t generation;
+	uint32_t flags;
 	uint32_t cell_count;
 	union {
 		uint32_t object_count;
 		uint32_t objects_reserved;
 	};
-	uint64_t valid_through_unix_ns;
 } proto_map5_chunk;
 
 /* MAP5 cell. Same width as proto_map_cell. terrain_id replaces
@@ -221,8 +230,8 @@ typedef struct proto_map5_cell {
 	uint32_t flags;
 } proto_map5_cell;
 
-/* OBJ5 sibling. entity_count entity records follow this header.
- * generation is this file's own counter and is a uint32.
+/* OBJ5 entity image. entity_count entity records follow this header.
+ * generation is this section's own counter and is a uint32.
  * reserved0, reserved1, and reserved2 are zero in a written file.
  */
 typedef struct proto_obj5_chunk {
@@ -286,10 +295,10 @@ typedef struct proto_comp_hdr {
  * positioned objects. The trailer starts after this many
  * proto_map_object records, not after object_count.
  */
-#define PROTO_MAP5_OBJECT_CAP 128u
+#define PROTO_MAP5_OBJECT_CAP 256u
 
 /* Result records kept for one published tick. */
-#define PROTO_MAP5_RESULT_CAP 64u
+#define PROTO_MAP5_RESULT_CAP 256u
 
 /* Cache trailer header. proto_map5_pub[PROTO_MAP5_OBJECT_CAP]
  * follows, then proto_map5_result[PROTO_MAP5_RESULT_CAP], then
@@ -315,8 +324,8 @@ typedef struct proto_comp_hdr {
  * is the player account. Items in a pack are contained entities
  * and are absent from the object array and from proto_map5_pub.
  */
-#define PROTO_MAP5_AFFORD_ACTORS 64u
-#define PROTO_MAP5_AFFORD_ACTIONS 8u
+#define PROTO_MAP5_AFFORD_ACTORS 128u
+#define PROTO_MAP5_AFFORD_ACTIONS 16u
 #define PROTO_MAP5_AFFORD_TARGETS 8u
 typedef struct proto_map5_tail {
 	uint64_t sim_tick;
@@ -429,7 +438,10 @@ static inline size_t proto_map5_image_bytes(uint32_t cell_count)
 	       sizeof(struct proto_map5_cargos);
 }
 
-_Static_assert(sizeof(struct proto_map5_chunk) == 48u, "map5 chunk");
+_Static_assert(sizeof(struct proto_map5_chunk) == 32u, "map5 chunk");
+_Static_assert(offsetof(struct proto_map5_chunk, generation) == 8u, "map5 generation");
+_Static_assert(offsetof(struct proto_map5_chunk, cell_count) == 20u, "map5 cells");
+_Static_assert(offsetof(struct proto_map5_chunk, object_count) == 24u, "map5 count");
 _Static_assert(sizeof(struct proto_map5_chunk) == sizeof(struct proto_map_chunk),
 	       "map5 matches map chunk");
 _Static_assert(sizeof(struct proto_map5_cell) == 16u, "map5 cell");
@@ -448,9 +460,13 @@ _Static_assert(offsetof(struct proto_map5_pub, name) == 48u, "pub name");
 _Static_assert(sizeof(struct proto_map5_result) == 32u, "map5 result");
 _Static_assert(sizeof(struct proto_afford_target) == 16u, "afford target");
 _Static_assert(sizeof(struct proto_map5_afford_action) == 136u, "afford action");
-_Static_assert(sizeof(struct proto_map5_afford_actor) == 1104u, "afford actor");
-_Static_assert(sizeof(struct proto_map5_affords) == 70664u, "afford block");
-_Static_assert(PROTO_MAP5_AFFORD_ACTORS == 64u, "afford actors");
+_Static_assert(sizeof(struct proto_map5_afford_actor) == 2192u, "afford actor");
+_Static_assert(sizeof(struct proto_map5_affords) == 280584u, "afford block");
+_Static_assert(PROTO_MAP5_AFFORD_ACTORS == 128u, "afford actors");
+_Static_assert(sizeof(struct proto_store5_hdr) == 16u, "store header");
+_Static_assert(sizeof(struct proto_store5_section) == 24u, "store section");
+_Static_assert(PROTO_STORE5_MAGIC != PROTO_MAP5_MAGIC, "STR5 is not MAP5");
+_Static_assert(PROTO_STORE5_MAGIC != PROTO_OBJ5_MAGIC, "STR5 is not OBJ5");
 _Static_assert(sizeof(struct proto_map5_cargo_item) == 56u, "cargo item");
 _Static_assert(offsetof(struct proto_map5_cargo_item, name) == 20u, "cargo name");
 _Static_assert(sizeof(struct proto_map5_cargo_pack) == 464u, "cargo pack");
@@ -463,6 +479,6 @@ _Static_assert(PROTO_MAP5_MAGIC != PROTO_MAP_MAGIC, "MAP5 is not MAP1");
 _Static_assert(PROTO_MAP5_MAGIC != PROTO_MAP2_MAGIC, "MAP5 is not MAP2");
 _Static_assert(PROTO_OBJ5_MAGIC != PROTO_OBJ_MAGIC, "OBJ5 is not OBJ1");
 _Static_assert(PROTO_OBJ5_MAGIC != PROTO_MAP5_MAGIC, "OBJ5 is not MAP5");
-_Static_assert(PROTO_MAP5_OBJECT_CAP == 128u, "map5 object slots");
+_Static_assert(PROTO_MAP5_OBJECT_CAP == 256u, "map5 object slots");
 
 #endif

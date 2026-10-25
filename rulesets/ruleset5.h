@@ -3,21 +3,22 @@
  * ruleset body. The contract is rulesets/ruleset_contract.h.
  * docs/architecture/ruleset.md.
  *
- * load accepts a cells-only MAP5 file (version 5, reserved count
- * word, no objects after the cells) and a sibling OBJ5 file.
+ * load accepts one STR5 file at the map path. Its cells section
+ * is MAP5 (version 6, reserved count word, no objects after the
+ * cells) and its entity section is OBJ5. Any other magic fails.
  * MAP1 and MAP2 are not accepted. apply is a thin adapter over
- * the entity components. legal_actions offers W, A, S, and D
- * when the destination cell looks enterable, and offers HARVEST
- * when that entity is within Chebyshev distance 1 and the action
- * would succeed. It offers DEPOSIT when exactly one hall is in
- * that range and a carried item would be accepted. The snapshot
- * ruleset_id is 5. A ruleset5 snapshot appends that account's
- * cargo section after the affordance sets.
- * set_persist records the game.conf flush switch: 0 off, 1 objects,
- * 2 on.
- * save writes the entity set, including the account component,
- * as OBJ5 bytes. save_map writes the MAP5 cells when mode is 2
- * and a cell has changed.
+ * the entity components.
+ * legal_actions offers W, A, S, and D when the destination cell
+ * looks enterable, and offers HARVEST when that entity is within
+ * Chebyshev distance 1 and the action would succeed. It offers
+ * DEPOSIT when exactly one hall is in that range and a carried
+ * item would be accepted. The snapshot ruleset_id is 5. A
+ * ruleset5 snapshot appends that account's cargo section after
+ * the affordance sets.
+ * set_persist records the game.conf flush switch: 0 off, 1 on.
+ * save writes one STR5 file. The cells section is MAP5. The
+ * entity section is OBJ5, including the account component and
+ * an empty player inventory.
  */
 
 #ifndef PROTOCOL_RULESET5_H
