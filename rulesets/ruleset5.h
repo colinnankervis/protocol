@@ -12,7 +12,11 @@
  * looks enterable, and offers HARVEST when that entity is within
  * Chebyshev distance 1 and the action would succeed. It offers
  * DEPOSIT when exactly one hall is in that range and a carried
- * item would be accepted. The snapshot ruleset_id is 5. A
+ * item would be accepted. A game master, marked at ENTER from
+ * the login kind and not stored in the file, is also offered
+ * KICK, DESTROY, CREATE, and MODIFY_TERRAIN. PICKUP and DROP are
+ * offered to every player who has a ground item or a carried
+ * item in range. The snapshot ruleset_id is 5. A
  * ruleset5 snapshot appends that account's cargo section after
  * the affordance sets.
  * set_persist records the game.conf flush switch: 0 off, 1 on.

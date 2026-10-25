@@ -30,6 +30,19 @@
  * set fails with PROTO_RESULT_NOT_AFFORDED and does not change
  * the position. The position also stays when a listed cell
  * fails those checks after publish.
+ *
+ * KICK, DESTROY, CREATE, and MODIFY_TERRAIN are game-master
+ * actions. The login kind arrives on ENTER reserved0 and stays
+ * on the player until LEAVE. It is not an OBJ5 component.
+ * KICK names a player cell and does not change the world. The
+ * result target_id is that account so communication can close
+ * the socket, which posts LEAVE. DESTROY names the one body on
+ * the cell. A player destroy also names the account in the
+ * result and removes the carried entities. A hall destroy
+ * removes the hall inventory. CREATE's target_id is designation
+ * 10 or 20. MODIFY_TERRAIN's target_id is the terrain id.
+ * PICKUP and DROP are every player's. Range is Chebyshev
+ * distance at most 1. DROP's cell has no positioned entity.
  */
 
 #ifndef PROTOCOL_QUEUE_H
@@ -49,6 +62,12 @@
 #define PROTO_ACTION_D 8u /* right, +x */
 #define PROTO_ACTION_HARVEST 9u /* ruleset5, entity in target_id */
 #define PROTO_ACTION_DEPOSIT 10u /* ruleset5, carried item in target_id; x and y are 0 */
+#define PROTO_ACTION_KICK 11u /* ruleset5 game master; cell in x, y */
+#define PROTO_ACTION_DESTROY 12u /* ruleset5 game master; cell in x, y */
+#define PROTO_ACTION_CREATE 13u /* ruleset5 game master; cell in x, y; designation in target_id */
+#define PROTO_ACTION_MODIFY_TERRAIN 14u /* ruleset5 game master; cell in x, y; terrain in target_id */
+#define PROTO_ACTION_PICKUP 15u /* ruleset5; ground item in target_id; cell in x, y */
+#define PROTO_ACTION_DROP 16u /* ruleset5; carried item in target_id; cell in x, y */
 
 typedef struct proto_action {
 	uint64_t seq;

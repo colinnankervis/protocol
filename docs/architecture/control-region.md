@@ -139,8 +139,8 @@ the fixed affordance block, and the cargo block. `nbytes` is one
 copy, including the trailer. `front_offset` selects it. Contained
 items are not in the object array. The affordance block and the
 cargo block are not written to the store file. The memfd
-afford block is unfiltered. Omitting another actor's DEPOSIT
-action is a wire rule, not a region-size change. The region size
+afford block is unfiltered. Omitting another actor's DEPOSIT, KICK, DESTROY, CREATE, and
+MODIFY_TERRAIN actions is a wire rule, not a region-size change. The region size
 stays 666872.
 
 The cache reserves `PROTO_MAP5_OBJECT_CAP` object slots.
