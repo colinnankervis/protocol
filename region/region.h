@@ -96,6 +96,8 @@ typedef struct proto_control_session {
 
 /* work_mu covers work_pending. work_cv wakes the one simulation
  * world thread. Neither is held while a session mutex is held.
+ * paused is 1 while the published tick is paused. The world
+ * thread stores it after publish. Communication does not write it.
  */
 typedef struct proto_control_region {
 	uint32_t magic;
@@ -110,7 +112,7 @@ typedef struct proto_control_region {
 	pthread_mutex_t work_mu;
 	pthread_cond_t work_cv;
 	uint32_t work_pending;
-	uint32_t work_reserved;
+	uint32_t paused;
 } proto_control_region;
 
 _Static_assert(PROTO_CONTROL_REGION_MAGIC != PROTO_FOURCC('C', 'T', 'L', '1'),
@@ -154,6 +156,7 @@ _Static_assert(offsetof(struct proto_control_session, queue) == 136u,
 _Static_assert(sizeof(struct proto_control_session) == 10408u, "session size");
 _Static_assert(offsetof(struct proto_control_region, work_mu) == 666776u,
 	       "work mutex");
+_Static_assert(offsetof(struct proto_control_region, paused) == 666868u, "paused");
 _Static_assert(sizeof(struct proto_control_region) == 666872u, "region size");
 
 static inline void proto_control_region_publish(struct proto_control_region *region)

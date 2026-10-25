@@ -85,7 +85,8 @@ enum proto_result_code {
 };
 
 enum proto_view_flags {
-	PROTO_VIEW_MORE = 1u << 0 /* another snapshot follows */
+	PROTO_VIEW_MORE = 1u << 0, /* another snapshot follows */
+	PROTO_VIEW_PAUSED = 1u << 1 /* ruleset5 tick is paused */
 };
 
 enum proto_view_reject {
@@ -133,7 +134,8 @@ typedef struct proto_view_hello {
  * ruleset5. sim_tick is the ruleset5 tick that published this
  * view. reserved is 0. PROTO_VIEW_MORE means the view
  * continues in the next snapshot, which carries the same
- * ruleset_id and the same sim_tick. HELLO does not carry this id.
+ * ruleset_id and the same sim_tick. PROTO_VIEW_PAUSED means
+ * the ruleset5 tick is paused. HELLO does not carry this id.
  */
 #define PROTO_VIEW_NAME_MAX PROTO_MAP5_NAME_MAX
 

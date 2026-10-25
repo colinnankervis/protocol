@@ -26,11 +26,12 @@ struct sim_ruleset {
 	int (*legal_actions)(const struct proto_map_chunk *image,
 			     uint64_t observer_id,
 			     uint16_t *ids, uint32_t *count);
-	/* mode 0 writes nothing. mode 1 writes one STR5 file: the
-	 * cells and the entities together. save runs on the world
-	 * thread. *bytes is NULL when the file has nothing new.
-	 * The caller owns a non-NULL buffer. save_result runs after
-	 * the write. ok is 0 when that write failed.
+	/* Bit 0 writes the file. 0 writes nothing. 1 writes one STR5
+	 * file: the cells and the entities together. Higher bits are
+	 * private to the ruleset. save runs on the world thread.
+	 * *bytes is NULL when the file has nothing new. The caller
+	 * owns a non-NULL buffer. save_result runs after the write.
+	 * ok is 0 when that write failed.
 	 */
 	void (*set_persist)(int mode);
 	int (*save)(void *state, unsigned char **bytes, size_t *nbytes);
