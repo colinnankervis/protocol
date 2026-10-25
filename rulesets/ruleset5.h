@@ -16,10 +16,13 @@
  * the login kind and not stored in the file, is also offered
  * KICK, DESTROY, CREATE, and MODIFY_TERRAIN. PICKUP and DROP are
  * offered to every player who has a ground item or a carried
- * item in range. The snapshot ruleset_id is 5. A
- * ruleset5 snapshot appends that account's cargo section after
- * the affordance sets.
- * set_persist records the game.conf flush switch: 0 off, 1 on.
+ * item in range. PAUSE and UNPAUSE are offered when the pause
+ * switch allows that player. A paused tick offers unpause and
+ * withholds the other player commands. The snapshot ruleset_id
+ * is 5. A ruleset5 snapshot appends that account's cargo section
+ * after the affordance sets.
+ * set_persist bit 0 is the game.conf flush switch. Bits 1 and 2
+ * are the pause switch: 0 off, 1 any player, 2 game master.
  * save writes one STR5 file. The cells section is MAP5. The
  * entity section is OBJ5, including the account component and
  * an empty player inventory.

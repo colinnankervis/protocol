@@ -53,7 +53,13 @@
 #define PROTO_QUEUE_MAGIC PROTO_FOURCC('Q', 'U', 'E', '1')
 #define PROTO_QUEUE_CAP 256u
 
-/* Action ids 1 and 2 are retired and must stay unused. */
+/* PAUSE and UNPAUSE. Offered only when game.conf pause is on or
+ * gm. x, y, and target_id are 0. A paused tick publishes unpause
+ * and withholds the other player commands. ENTER and LEAVE still
+ * apply. The old RIGHT and LEFT test ids used these numbers.
+ */
+#define PROTO_ACTION_PAUSE 1u
+#define PROTO_ACTION_UNPAUSE 2u
 #define PROTO_ACTION_ENTER 3u
 #define PROTO_ACTION_LEAVE 4u
 #define PROTO_ACTION_W 5u /* up, +y */

@@ -127,7 +127,8 @@ typedef struct proto_store5_section {
 #define PROTO_PLAYER_OBJECT_BASE (1ull << 32)
 
 enum proto_map_flags {
-	PROTO_MAP_DIRTY = 1u << 0
+	PROTO_MAP_DIRTY = 1u << 0,
+	PROTO_MAP_PAUSED = 1u << 1 /* ruleset5 cache header; not stored */
 };
 
 /* 32 bytes. generation is at offset 8. The word after cell_count

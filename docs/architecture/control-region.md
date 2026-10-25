@@ -99,7 +99,10 @@ The region is 666872 bytes.
   `work_cv` wakes the one world thread. Enqueue releases the
   session mutex before it takes `work_mu`. The world thread
   releases `work_mu` before it takes a session mutex. Those two
-  locks are never held together.
+  locks are never held together. `paused` is the last word, at
+  offset 666868. The world thread stores 1 there after it
+  publishes a paused tick. Communication does not write it. The
+  region stays 666872 bytes.
 
 The simulation calls `proto_control_region_init`, which leaves
 `ready` at 0, then writes `nbytes` for each live map, then calls
