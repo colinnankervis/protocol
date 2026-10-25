@@ -139,7 +139,6 @@ typedef struct proto_view_hello {
 
 typedef struct proto_view_snapshot {
 	uint64_t generation;
-	uint32_t shard_id;
 	uint32_t flags;
 	uint32_t cell_count;
 	uint32_t object_count;
@@ -241,6 +240,9 @@ typedef struct proto_view_result {
 } proto_view_result;
 
 _Static_assert(sizeof(struct proto_view_snapshot) == 40u, "snapshot");
+_Static_assert(offsetof(struct proto_view_snapshot, flags) == 8u, "snap flags");
+_Static_assert(offsetof(struct proto_view_snapshot, ruleset_id) == 20u, "snap ruleset");
+_Static_assert(offsetof(struct proto_view_snapshot, reserved) == 24u, "snap reserved");
 _Static_assert(sizeof(struct proto_view_affords) == 8u, "afford header");
 _Static_assert(sizeof(struct proto_view_afford_actor) == 16u, "afford actor");
 _Static_assert(sizeof(struct proto_view_afford_action) == 8u, "afford action");

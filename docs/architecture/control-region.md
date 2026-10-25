@@ -119,34 +119,36 @@ Map image
 A map memfd is `map/map.h`. A `proto_map_chunk` is followed by
 `cell_count` `proto_map_cell` records and then `object_count`
 `proto_map_object` records. That concatenated image is what
-communication copies. ruleset5 keeps cells in a `MAP5` file and
-entities in an `OBJ5` sibling. What a cell means, how an action
+communication copies. ruleset5 keeps cells and entities in one
+`STR5` file at the map path. The cells section is a `MAP5` image
+with `objects_reserved` 0. The entity section is an `OBJ5` image.
+What a cell means, how an action
 changes the image, and which actions are legal is the ruleset
 contract (`ruleset.md`). The image layout stays here and in `map.h`.
 `MAP1` and `MAP2` remain defined. ruleset5 does not load them.
 
-The ruleset5 cells file is magic `MAP5`, version 5. The cell's
-third word is `terrain_id`. The count word is reserved and zero
-on disk, and no objects follow the cells. The sibling is magic
-`OBJ5`, version 5: a 24-byte header, then variable entity records
-(`map.h`). The published cache is magic `MAP5`. Its count word is
+The ruleset5 cells section is magic `MAP5`, version 6. The header
+is 32 bytes. The cell's third word is `terrain_id`. The count word is reserved and zero
+in that section, and no objects follow the cells. The entity
+section is magic `OBJ5`, version 5: a 24-byte header, then variable
+entity records (`map.h`). The published cache is magic `MAP5`. Its count word is
 the number of objects that have a position. `PROTO_MAP5_OBJECT_CAP`
 slots are reserved, and a trailer after those slots carries
 `sim_tick`, the component summary, that tick's result records,
 the fixed affordance block, and the cargo block. `nbytes` is one
 copy, including the trailer. `front_offset` selects it. Contained
 items are not in the object array. The affordance block and the
-cargo block are not written to the MAP5 or OBJ5 file. The memfd
+cargo block are not written to the store file. The memfd
 afford block is unfiltered. Omitting another actor's DEPOSIT
 action is a wire rule, not a region-size change. The region size
 stays 666872.
 
-The cache published at ready is larger than the store file by
-`PROTO_CONTROL_REGION_SESSION_CAP` object slots. `object_count` is
-the live count. The spare slots are zero until ENTER appends a
-player. `nbytes` stays that capacity. The store file is not
-extended. A player object's id is `PROTO_PLAYER_OBJECT_BASE` plus
-the account id. Map-file objects use ids below that base.
+The cache reserves `PROTO_MAP5_OBJECT_CAP` object slots.
+`object_count` is the live count. Unused slots stay zero.
+`nbytes` is one image and does not grow when a player enters.
+The store file is the `STR5` container, not that image. A player
+object's id is `PROTO_PLAYER_OBJECT_BASE` plus the account id.
+Map-file objects use ids below that base.
 
 The simulation world thread is the only writer of cells and
 objects. It applies a queued slot through the ruleset
@@ -166,22 +168,19 @@ image. An admin tool on the simulation host may.
 Entity flush
 ------------
 
-`flush=off` does not start a flush thread. `flush=objects` and
-`flush=on` do. The world thread copies the entity set, and the
-flush thread writes those bytes to a temporary sibling, fsyncs,
-and renames that file over the `OBJ5` store. `flush=on` also
-writes the `MAP5` cells file when a cell changed. A tick that
-writes both plants a marker until both renames have landed. Load
-uses the aside files while that marker exists. The world thread
-mutates only Back. The seqlock section stores `front_offset` and
-does not copy the map. This cut does not take the lock pool below.
-MySQL is not on the world thread or the flush thread. The logging
-thread remains the only database holder, and it stays off this path.
+`flush=off` does not start a flush thread. `flush=on` does. The
+world thread copies the cells and the entities into one `STR5`
+buffer, and the flush thread writes that buffer to `path.tmp`,
+fsyncs, and renames it over the map path. The value
+`objects` is rejected. The world thread mutates only
+Back. The seqlock section stores `front_offset` and does not copy
+the map. `read_index` advances only after that store. This cut
+does not take the lock pool below. MySQL is not on the world
+thread or the flush thread. The logging thread remains the only
+database holder, and it stays off this path.
 
-The sibling store replaces a trailing `.map` with `.objects`. The map file
-is the cell source. A missing sibling is bootstrapped in memory and
-is not created until a flush writes it. A crash loses the entity
-change that has not been flushed.
+A crash loses a change that has not been flushed. The last complete
+file is what the next start loads.
 
 
 Store push
@@ -189,8 +188,7 @@ Store push
 
 The map manager is a thread inside the simulation. It pushes a
 finished cache image to the store and clears `PROTO_MAP_DIRTY`.
-`valid_through_unix_ns` is the time that store image is valid
-through. The thread is not a separate process. The pair reaches
+The thread is not a separate process. The pair reaches
 ready without it.
 
 `lock/lock.h` is the claim table for that push. The pool is a fixed
