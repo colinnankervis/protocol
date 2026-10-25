@@ -24,6 +24,7 @@ A socket message is a `proto_frame` (`common.h`) with magic `PROTO_VIEW_MAGIC` (
 - `PROTO_VIEW_REJECT` 6
 - `PROTO_VIEW_HEARTBEAT` 7
 - `PROTO_VIEW_RESULT` 8
+- `PROTO_VIEW_SAY` 9
 
 `proto_view_flags`
 
@@ -62,6 +63,7 @@ Named in `view/view.h`. Layout is that header.
 - `proto_view_cargo_item`: `object_id`, `designation_id`, `quantity`, `name_len`, `reserved0`, `reserved1`. `sizeof` is 24. `name_len` bytes and the name pad follow. They are not inside the struct.
 - `proto_view_result`: `seq`, `actor_id`, `target_id`, `action_id`, `result_code` (`proto_result_code`), `detail`. `detail` is the terrain id when a move is rejected for water or mountain, and 0 otherwise, including deposit. Deposit `REJECTED` detail 0 is only the failed restore whose id is not back in the player list. The frame type is `PROTO_VIEW_RESULT`. ruleset5 emits one for every applied action, including success. It is not an admission `REJECT`.
 - `PROTO_VIEW_HEARTBEAT` has no struct. The frame's `nbytes` is 0.
+- `proto_view_say`: `account_id`, `text_len`, `name_len`, `text[PROTO_SAY_MAX]`, `name[PROTO_SAY_NAME_MAX]`. `sizeof` is 112. `PROTO_SAY_MAX` is 80. `PROTO_SAY_NAME_MAX` is 20. `text_len` is 1 through 80. `name_len` is 1 through 20. Bytes past `text_len` and past `name_len` are 0. Each counted text byte is printable ASCII. Each counted name byte is a letter or a digit. The name is the username the client shows in the top bar. The client sends `account_id` 0. Comm writes the authenticated account, keeps those name bytes, and sends that record to every live connection. It is not an action and it is not a `PROTO_VIEW_RESULT`.
 
 ## Heartbeat
 

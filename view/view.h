@@ -47,8 +47,19 @@ enum proto_view_type {
 	PROTO_VIEW_COMMAND = 5,
 	PROTO_VIEW_REJECT = 6,
 	PROTO_VIEW_HEARTBEAT = 7,
-	PROTO_VIEW_RESULT = 8
+	PROTO_VIEW_RESULT = 8,
+	PROTO_VIEW_SAY = 9
 };
+
+/* One spoken line. text_len is 1..PROTO_SAY_MAX. name_len is
+ * 1..PROTO_SAY_NAME_MAX. Bytes past each length are 0. The name
+ * is the username the client shows in the top bar. The client
+ * sends account_id 0. Comm writes the authenticated account and
+ * the same record to every live connection. Text is printable
+ * ASCII. A name byte is a letter or a digit. This is not an action.
+ */
+#define PROTO_SAY_MAX 80u
+#define PROTO_SAY_NAME_MAX 20u
 
 /* Gameplay outcome of one applied action. REJECT stays the
  * admission failure (bad token, flood, full queue) that happens
@@ -254,8 +265,24 @@ _Static_assert(sizeof(struct proto_view_cargo_item) == 24u, "view cargo item");
 _Static_assert(offsetof(struct proto_view_cargo_item, name_len) == 16u, "view cargo name");
 _Static_assert(offsetof(struct proto_view_cargo_item, reserved1) == 20u, "view cargo pad");
 _Static_assert(offsetof(struct proto_view_snapshot, sim_tick) == 32u, "sim_tick");
+/* PROTO_VIEW_SAY payload. account_id is the speaker. The client
+ * sends 0. text holds text_len printable bytes and zero fill.
+ * name holds name_len username bytes and zero fill. The record
+ * is a multiple of 8.
+ */
+typedef struct proto_view_say {
+	uint64_t account_id;
+	uint16_t text_len;
+	uint16_t name_len;
+	uint8_t text[PROTO_SAY_MAX];
+	uint8_t name[PROTO_SAY_NAME_MAX];
+} proto_view_say;
+
 _Static_assert(sizeof(struct proto_view_result) == sizeof(struct proto_map5_result),
 	       "result matches cache");
+_Static_assert(sizeof(struct proto_view_say) == 112u, "say record");
+_Static_assert(offsetof(struct proto_view_say, text) == 12u, "say text");
+_Static_assert(offsetof(struct proto_view_say, name) == 92u, "say name");
 _Static_assert(offsetof(struct proto_view_result, result_code) ==
 		       offsetof(struct proto_map5_result, result_code),
 	       "result code offset");
