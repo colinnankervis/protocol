@@ -31,12 +31,15 @@ the only drop.
 
 Every payload carries the catalog id and the shared key. The key is
 32 bytes on the wire, compared in full. The files store those bytes
-as 64 hex characters. The master reads `/etc/gamed/control.key` and
-refuses control messages while that value is absent. PHP reads the
-same value from the `[control]` section of its gameweb credential
-file. The operator writes both when the cluster is stood up. The
-key is not a session token, not a game login key, and not a
-password hash. Create also
+as 64 hex characters. `openssl rand -hex 32` prints them. The master
+reads `/etc/gamed/control.key` and refuses control messages while
+that value is absent. PHP reads the same value from the `[control]`
+section of its gameweb credential file and sends it on create,
+start, stop, restart, and delete. That is how the admin pages
+command the master, so both files hold the same digits: the master
+reads one, and PHP reads the other. The operator writes both when
+the cluster is stood up. The key is not a session token, not a
+game login key, and not a password hash. Create also
 carries the game name, database name, config name, and host id.
 The other opcodes send those lengths as 0. The master reads those
 names from the catalog row. PHP inserts the pending row and waits
