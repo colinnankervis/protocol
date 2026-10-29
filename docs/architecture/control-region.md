@@ -14,8 +14,9 @@ After the game config is resolved and before either child is spawned,
 the master creates anonymous `O_CLOEXEC` memfds. One is the control
 region. One more exists for each map the config names, in that order.
 The master reads the map list far enough to open those descriptors.
-Each map is one `map_location=` line. The path is relative to the
-directory of the config file. The master reads the line with its
+Each map is one `root_store_location=` line. The path is relative
+to the game's `sim` directory. The master joins `<game>/sim/` and
+that value. The master reads the line with its
 `key=value` reader. The order of the lines is the order of the
 descriptors.
 
