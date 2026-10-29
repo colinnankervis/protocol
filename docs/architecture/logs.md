@@ -9,7 +9,7 @@ Operator audit
 
 System events in `core`. Start, stop, spawn, failure, DDL, and
 signals. The master daemon writes those. A game config that omits
-`ruleset_name` or `map_location` is one stop: one row, action
+`ruleset_name` or `root_store_location` is one stop: one row, action
 `config`, outcome `no_ruleset`, `no_map`, or `no_ruleset_map`, and
 `actor_user_id` null. PHP writes a row for DML it committed. No
 password, token, or hash.
