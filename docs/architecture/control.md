@@ -14,11 +14,15 @@ gate, not the authorization.
 Opcodes
 -------
 
-`create`, `start`, `stop`, `restart`, `delete`. These are the catalog
-opcode strings. On the wire they are `proto_control_opcode` in
-`control/control.h`: create 1, start 2, stop 3, restart 4, delete 5.
-Application admin only. The daemon re-checks the role in `core` and
-the catalog state before it acts.
+`create`, `start`, `stop`, `restart`, `delete`, `create-agent`, and
+`delete-agent`. These are the catalog opcode strings. On the wire
+they are `proto_control_opcode` in `control/control.h`: create 1,
+start 2, stop 3, restart 4, delete 5, create-agent 6, delete-agent
+7. The first five are application admin only. Create-agent and
+delete-agent may also be sent by a game master of that catalog id.
+The daemon re-checks the role in `core` and the catalog state
+before it acts. `actor_user_id` 0 is refused. A role that does not
+match clears `opcode` and does not mark the game failed.
 
 A message is a `proto_frame` with magic `PROTO_CONTROL_MAGIC`
 (`CTL1`), version `PROTO_LAYOUT_VERSION`, and `nbytes` set to the
@@ -29,21 +33,29 @@ cannot parse as delete. `delete` is the teardown request. The master
 writes `destroy-requested` and only then drops the database. That is
 the only drop.
 
-Every payload carries the catalog id and the shared key. The key is
-32 bytes on the wire, compared in full. The files store those bytes
-as 64 hex characters. `openssl rand -hex 32` prints them. The master
-reads `/etc/gamed/control.key` and refuses control messages while
-that value is absent. PHP reads the same value from the `[control]`
-section of its gameweb credential file and sends it on create,
-start, stop, restart, and delete. That is how the admin pages
-command the master, so both files hold the same digits: the master
-reads one, and PHP reads the other. The operator writes both when
-the cluster is stood up. The key is not a session token, not a
-game login key, and not a password hash. Create also
-carries the game name, database name, config name, and host id.
-The other opcodes send those lengths as 0. The master reads those
-names from the catalog row. PHP inserts the pending row and waits
-on status. PHP does not advance the row.
+Every payload carries the catalog id, the shared key, and
+`actor_user_id`. That id is the `core.users` id of the person who
+asked. It sits after the key. The payload is one `proto_control`.
+The key is 32 bytes on the wire, compared in full. The files store
+those bytes as 64 hex characters. `openssl rand -hex 32` prints
+them. The master reads `/etc/gamed/control.key` and refuses control
+messages while that value is absent. PHP reads the same value from
+the `[control]` section of its gameweb credential file and sends
+it on every opcode, with `actor_user_id` taken from the signed-in
+user. That is how the admin pages command the master, so both
+files hold the same digits: the master reads one, and PHP reads
+the other. The operator writes both when the cluster is stood up.
+The key is not a session token, not a game login key, and not a
+password hash. Create also carries the game name, database name,
+config name, and host id. Create-agent and delete-agent put the
+agent name in `config_name` and send the other lengths as 0. The
+agent name has the same shape as the other names: a leading
+letter, then letters, digits, and underscore, at most 32 bytes.
+Start, stop, restart, and delete send every name length as 0. The
+master reads the game names from the catalog row. PHP inserts or
+updates the pending opcode and waits on status. PHP does not
+advance the row. Create-agent and delete-agent do not change
+catalog state. PHP learns those two by reading the agent row.
 
 This file is the constraint list. The record is `control/control.h`.
 

@@ -20,7 +20,11 @@ Communication log
 Player and agent session events in the game database. Requests,
 connections, denials, and disconnects. A disconnect names client,
 idle, expiry, error, or a second login. Written by the communication
-daemon. A heartbeat is not a row in this log.
+daemon. A heartbeat is not a row in this log. `user_id` is the
+player. `agent_id` is the `agent` table id when the event is an
+agent's. A player row leaves `agent_id` null. An agent row leaves
+`user_id` null. A denial before a match leaves both null. The
+shifted account id used on the wire is not stored in this column.
 
 Simulation log
 --------------
