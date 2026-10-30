@@ -21,6 +21,14 @@
 	 ((uint32_t)(unsigned char)(c) << 16) |                               \
 	 ((uint32_t)(unsigned char)(d) << 24))
 
+/* Wire actor id for an agent session. agent.id is added to this base
+ * so it cannot collide with a core.users id. The sum stays below
+ * 1<<32, which is PROTO_PLAYER_OBJECT_BASE.
+ */
+#define PROTO_AGENT_ACTOR_BASE (1ull << 31)
+_Static_assert(PROTO_AGENT_ACTOR_BASE > 0, "agent actor base");
+_Static_assert(PROTO_AGENT_ACTOR_BASE < (1ull << 32), "agent actor base below player object base");
+
 /* Who can hold a token. The password stays in the historian. */
 enum proto_account_kind {
 	PROTO_ACCOUNT_DBA = 1,

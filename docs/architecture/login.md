@@ -14,10 +14,14 @@ Bytes
 -----
 
 One `proto_frame` (`common.h`) with magic `PROTO_LOGIN_MAGIC`
-(`LGN1`), version `PROTO_LAYOUT_VERSION`, type `PROTO_LOGIN_KEY`
-(1), and `nbytes` 32. `reserved` is 0. The payload is one
-`proto_login_key`: the 32 raw key bytes and nothing else. The
-record is `login/login.h`.
+(`LGN1`), version `PROTO_LAYOUT_VERSION`, and `nbytes` 32.
+`reserved` is 0. The payload is one `proto_login_key`: the 32 raw
+key bytes and nothing else. The record is `login/login.h`.
+
+Type `PROTO_LOGIN_KEY` (1) is a player key. The communication
+daemon matches `active_player`. Type `PROTO_LOGIN_AGENT` (2) is an
+agent key. It matches that game's `agent` table. The frame is
+otherwise the same. The type is how the daemon chooses the table.
 
 `LGN1` is not `CTL1` and not `VEW1`. A control message cannot parse
 as a login. A login cannot parse as a view frame.
@@ -25,14 +29,18 @@ as a login. A login cannot parse as a view frame.
 Match
 -----
 
-The daemon hashes the key with the same fast hash PHP used, finds
-the unexpired row in that game's active-player table, and compares
-in a length-safe way. It re-reads membership in `core` and attaches
-the role it found. A role in the message is not authority. There is
-no role in the message.
+The daemon hashes the 32 raw key bytes with SHA-256 and compares
+the 64 lowercase hex characters in a length-safe way.
 
-A bad key, an expired row, or a failed membership re-read closes
-the socket. There is no error body and no error record.
+A player login finds the unexpired row in that game's active-player
+table. It re-reads membership in `core` and attaches the role it
+found. A role in the message is not authority. There is no role in
+the message. A bad key, an expired row, or a failed membership
+re-read closes the socket.
+
+An agent login finds the hash in that game's `agent` table. It does
+not check expiry and it does not re-read membership. A bad key
+closes the socket. There is no error body and no error record.
 
 Success
 -------
@@ -43,21 +51,30 @@ frame: magic `PROTO_VIEW_MAGIC` (`VEW1`), version
 and `nbytes` the size of one `proto_view_hello`. The payload is
 filled from the row it matched.
 
-`token.bytes` are zero. The raw key is not echoed. `token.account_id`
-is the user id on that row. `token.kind` is the membership role just
-re-read. `master` is `PROTO_ACCOUNT_GAME_MASTER`. `member` is
-`PROTO_ACCOUNT_PLAYER`. Any other result of that re-read closes the
-socket. `token.expires_unix` is that row's expiry, as unix seconds.
-That value is the expiry at login. A later heartbeat does not send
-another HELLO.
+`token.bytes` are zero. The raw key is not echoed.
+
+For a player, `token.account_id` is the user id on that row.
+`token.kind` is the membership role just re-read. `master` is
+`PROTO_ACCOUNT_GAME_MASTER`. `member` is `PROTO_ACCOUNT_PLAYER`.
+Any other result of that re-read closes the socket.
+`token.expires_unix` is that row's expiry, as unix seconds. That
+value is the expiry at login. A later heartbeat does not send
+another HELLO. A non-expiring player row, or a player row with no
+expiry, closes the socket.
+
+For an agent, `token.account_id` is `PROTO_AGENT_ACTOR_BASE` plus
+the `agent.id` on the matched row. `token.kind` is
+`PROTO_ACCOUNT_AGENT`. `token.expires_unix` is 0. The agent row
+has no expiry column. An id of 0, or an id at or above
+`PROTO_AGENT_ACTOR_BASE`, closes the socket so the shifted id
+stays below the player-object base.
+
 `token.reserved0` and `token.reserved1` are zero. `game_id` is the
 catalog id of the port the daemon already owns.
 
-The client learns its account id from that record.
-
-An agent session may be marked non-expiring. The login message is
-the same. A non-expiring row, or a row with no expiry, closes the
-socket. No sentinel is written into `token.expires_unix`.
+The client learns its account id from that record. After either
+login the daemon continues with the ordinary view frames:
+snapshot, actions, command, heartbeat, and say.
 
 The hash
 --------
