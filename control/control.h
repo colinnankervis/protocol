@@ -27,14 +27,18 @@ enum proto_control_opcode {
 	PROTO_CONTROL_RESTART = 4,
 	PROTO_CONTROL_DELETE = 5,
 	PROTO_CONTROL_CREATE_AGENT = 6,
-	PROTO_CONTROL_DELETE_AGENT = 7
+	PROTO_CONTROL_DELETE_AGENT = 7,
+	PROTO_CONTROL_CREATE_FAMILY = 8,
+	PROTO_CONTROL_DELETE_FAMILY = 9
 };
 
 /* catalog_id is the core.catalog row PHP just wrote.
  * CREATE carries the four names. Start, stop, restart, and delete
  * send those lengths as 0 and the master reads the names from that
  * row. Create-agent and delete-agent put the agent name in
- * config_name and send the other lengths as 0.
+ * config_name and send the other lengths as 0. Create-family
+ * and delete-family put the family name in config_name the
+ * same way.
  * key is the shared secret, compared in full. It is not a
  * proto_token and it has no account id.
  * actor_user_id is the core.users id of the person who asked.

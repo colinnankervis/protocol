@@ -33,6 +33,8 @@
 #include "map/map.h"
 #include "queue/queue.h"
 
+#include <stddef.h>
+
 #define PROTO_VIEW_MAGIC PROTO_FOURCC('V', 'E', 'W', '1')
 
 #define PROTO_VIEW_MAX_CELLS 256u
@@ -92,7 +94,8 @@ enum proto_result_code {
 	PROTO_RESULT_FULL = 4,
 	PROTO_RESULT_NO_ACTOR = 5,
 	PROTO_RESULT_OUT_OF_RANGE = 6,
-	PROTO_RESULT_NOT_AFFORDED = 7
+	PROTO_RESULT_NOT_AFFORDED = 7,
+	PROTO_RESULT_RELEASED = 8 /* actor id released; the body stays */
 };
 
 enum proto_view_flags {
@@ -113,10 +116,23 @@ enum proto_view_reject {
  * port. token.bytes are zero. The fill is docs/architecture/login.md.
  * The login frame is login/login.h.
  */
+/* name_len is 0..PROTO_USERNAME_MAX. Bytes past name_len are 0.
+ * name_reserved and name_tail are 0. The daemon is the only sender.
+ */
 typedef struct proto_view_hello {
 	proto_token token;
 	uint64_t game_id;
+	uint16_t name_len;
+	uint16_t name_reserved;
+	uint8_t name[PROTO_USERNAME_MAX];
+	uint32_t name_tail;
 } proto_view_hello;
+
+_Static_assert(sizeof(struct proto_token) == 56u, "token");
+_Static_assert(offsetof(struct proto_view_hello, game_id) == 56u, "hello game");
+_Static_assert(offsetof(struct proto_view_hello, name_len) == 64u, "hello name");
+_Static_assert(offsetof(struct proto_view_hello, name) == 68u, "hello name bytes");
+_Static_assert(sizeof(struct proto_view_hello) == 104u, "view hello");
 
 /* The frame nbytes is this header. cell_count proto_map_cell
  * records follow, then object_count proto_map_object records.

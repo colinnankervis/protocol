@@ -87,11 +87,16 @@ typedef struct proto_control_map_slot {
  * can drain every session. space wakes the communication writer.
  * The simulation initializes all three.
  */
+/* enter is written by communication under mu when it queues ENTER.
+ * Simulation reads it when it applies that slot. It is not part of
+ * the 256-slot queue.
+ */
 typedef struct proto_control_session {
 	pthread_mutex_t mu;
 	pthread_cond_t data;
 	pthread_cond_t space;
 	struct proto_action_queue queue;
+	struct proto_enter enter;
 } proto_control_session;
 
 /* work_mu covers work_pending. work_cv wakes the one simulation
@@ -153,11 +158,12 @@ _Static_assert(offsetof(struct proto_control_session, space) == 88u,
 	       "session space");
 _Static_assert(offsetof(struct proto_control_session, queue) == 136u,
 	       "session queue");
-_Static_assert(sizeof(struct proto_control_session) == 10408u, "session size");
-_Static_assert(offsetof(struct proto_control_region, work_mu) == 666776u,
+_Static_assert(sizeof(struct proto_control_session) == 10536u, "session size");
+_Static_assert(offsetof(struct proto_control_session, enter) == 10408u, "enter annex");
+_Static_assert(offsetof(struct proto_control_region, work_mu) == 674968u,
 	       "work mutex");
-_Static_assert(offsetof(struct proto_control_region, paused) == 666868u, "paused");
-_Static_assert(sizeof(struct proto_control_region) == 666872u, "region size");
+_Static_assert(offsetof(struct proto_control_region, paused) == 675060u, "paused");
+_Static_assert(sizeof(struct proto_control_region) == 675064u, "region size");
 
 static inline void proto_control_region_publish(struct proto_control_region *region)
 {

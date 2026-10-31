@@ -20,8 +20,10 @@ key bytes and nothing else. The record is `login/login.h`.
 
 Type `PROTO_LOGIN_KEY` (1) is a player key. The communication
 daemon matches `active_player`. Type `PROTO_LOGIN_AGENT` (2) is an
-agent key. It matches that game's `agent` table. The frame is
-otherwise the same. The type is how the daemon chooses the table.
+agent key. It matches that game's `agent` table. Type
+`PROTO_LOGIN_AGENT_FAMILY` (3) is a family key. It matches that
+game's `family` table. The frame is otherwise the same. The type
+is how the daemon chooses the table.
 
 `LGN1` is not `CTL1` and not `VEW1`. A control message cannot parse
 as a login. A login cannot parse as a view frame.
@@ -41,6 +43,13 @@ re-read closes the socket.
 An agent login finds the hash in that game's `agent` table. It does
 not check expiry and it does not re-read membership. A bad key
 closes the socket. There is no error body and no error record.
+
+A family login finds the hash in that game's `family` table. It
+does not check expiry and it does not re-read membership. The
+daemon also loads that family's `family_actor` roster. A roster
+longer than the communication cap closes the socket the same way
+a bad key does. The roster is not a second login and it is not
+on this frame.
 
 Success
 -------
@@ -69,8 +78,21 @@ has no expiry column. An id of 0, or an id at or above
 `PROTO_AGENT_ACTOR_BASE`, closes the socket so the shifted id
 stays below the player-object base.
 
+For a family, `token.account_id` is `PROTO_FAMILY_ACTOR_BASE` plus
+the `family.id` on the matched row. That base is `1<<30`, below
+the agent band. `token.kind` is `PROTO_ACCOUNT_FAMILY`.
+`token.expires_unix` is 0. An id of 0, or an id that would reach
+`PROTO_AGENT_ACTOR_BASE`, closes the socket.
+
 `token.reserved0` and `token.reserved1` are zero. `game_id` is the
-catalog id of the port the daemon already owns.
+catalog id of the port the daemon already owns. `name_len` is
+0..32. `name` holds that many bytes and the rest of the 32 are
+zero. `name_reserved` and `name_tail` are zero. The record is 104
+bytes. A player name comes from `player_profile.display_name`.
+An agent name comes from `agent_profile.agent_name`, or from
+`agent.agent_name` when that profile row is missing. A family
+name is `family.family_name`. An empty profile name is `name_len`
+0. The name is not a role and the client does not send it.
 
 The client learns its account id from that record. After either
 login the daemon continues with the ordinary view frames:

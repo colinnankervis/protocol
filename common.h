@@ -26,7 +26,14 @@
  * 1<<32, which is PROTO_PLAYER_OBJECT_BASE.
  */
 #define PROTO_AGENT_ACTOR_BASE (1ull << 31)
+/* Family session ids sit below the agent band and above any
+ * core.users id the login path accepts. family.id is added to
+ * this base. The sum must stay below PROTO_AGENT_ACTOR_BASE.
+ */
+#define PROTO_FAMILY_ACTOR_BASE (1ull << 30)
 _Static_assert(PROTO_AGENT_ACTOR_BASE > 0, "agent actor base");
+_Static_assert(PROTO_FAMILY_ACTOR_BASE > 0, "family actor base");
+_Static_assert(PROTO_FAMILY_ACTOR_BASE < PROTO_AGENT_ACTOR_BASE, "family band below agents");
 _Static_assert(PROTO_AGENT_ACTOR_BASE < (1ull << 32), "agent actor base below player object base");
 
 /* Who can hold a token. The password stays in the historian. */
@@ -34,7 +41,8 @@ enum proto_account_kind {
 	PROTO_ACCOUNT_DBA = 1,
 	PROTO_ACCOUNT_GAME_MASTER = 2,
 	PROTO_ACCOUNT_PLAYER = 3,
-	PROTO_ACCOUNT_AGENT = 4
+	PROTO_ACCOUNT_AGENT = 4,
+	PROTO_ACCOUNT_FAMILY = 5
 };
 
 /* Processes that write a log record. */

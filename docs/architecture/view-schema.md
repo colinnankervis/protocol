@@ -26,6 +26,10 @@ A socket message is a `proto_frame` (`common.h`) with magic `PROTO_VIEW_MAGIC` (
 - `PROTO_VIEW_RESULT` 8
 - `PROTO_VIEW_SAY` 9
 
+`proto_view_hello` is 104 bytes. `token` is 56. `game_id` is at offset 56. `name_len` is at 64, `name` is 32 bytes at 68, and `name_tail` is at 100. `name_len` is 0..32. Bytes past it are zero. The fill is `login.md`.
+
+`proto_map_object` is 40 bytes. `flags` stays at offset 20. `agent_mark` is at 24. `health`, `thirst`, and `hunger` follow it. `actor_id` is at 32. `agent_mark` 0 means those four fields are absent and are zero. `agent_mark` 1 means the body has `PROTO_COMP_VITALS` and `PROTO_COMP_IDENTITY`. Deer, halls, and items use mark 0. `PROTO_RESULT_RELEASED` is 8.
+
 `proto_view_flags`
 
 - `PROTO_VIEW_MORE` `1u << 0` — another snapshot follows
