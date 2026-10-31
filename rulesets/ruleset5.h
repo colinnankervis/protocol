@@ -17,7 +17,9 @@
  * KICK, DESTROY, CREATE, and MODIFY_TERRAIN. PICKUP and DROP are
  * offered to every player who has a ground item or a carried
  * item in range. PAUSE and UNPAUSE are offered when the pause
- * switch allows that player. A paused tick offers unpause and
+ * switch allows that player. The cache header sets
+ * PROTO_MAP_PAUSE_GM while that switch is game master. That bit
+ * is not stored. A paused tick offers unpause and
  * withholds the other player commands. The snapshot ruleset_id
  * is 5. A ruleset5 snapshot appends that account's cargo section
  * after the affordance sets.
