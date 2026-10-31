@@ -65,7 +65,7 @@ this memory. The header's static asserts pin the offsets below.
 Those numbers are the glibc sizes of the pthread objects on this
 host. A libc that sizes those objects differently fails the build.
 
-The region is 666872 bytes.
+The region is 675064 bytes.
 
 - `ready` is at offset 8. It is a `uint32_t`. `0` is not ready.
   `PROTO_CONTROL_REGION_READY` (1) is ready. Publish is a
@@ -87,23 +87,26 @@ The region is 666872 bytes.
   0 and `front_offset` 0.
 - `session` starts at offset 664. There are
   `PROTO_CONTROL_REGION_SESSION_CAP` (64) sessions. Each session is
-  10408 bytes. `mu` is at offset 0 in the session, `data` at 40,
-  `space` at 88, and `queue` at 136. Session 0's queue is therefore
-  at region offset 800. The slot layout is `queue/queue.h`. The
+  10536 bytes. `mu` is at offset 0 in the session, `data` at 40,
+  `space` at 88, and `queue` at 136. `enter` is one `proto_enter`
+  at session offset 10408, after the queue. Communication writes
+  it under `mu` when it queues ENTER. Simulation reads it when it
+  applies that ENTER. It is not a queue slot. Session 0's queue is
+  therefore at region offset 800. The slot layout is `queue/queue.h`. The
   communication thread that owns the session is the only writer of
   that queue. The simulation world thread is the only reader. The
   rules are `view-context.md`. Both take that session's `mu`.
   Enqueue signals `data`. The world thread does not wait on `data`.
   `space` wakes the writer, which waits until `read_index` has
   reached the seq it assigned.
-- `work_mu` is at offset 666776. It covers `work_pending`.
+- `work_mu` is at offset 674968. It covers `work_pending`.
   `work_cv` wakes the one world thread. Enqueue releases the
   session mutex before it takes `work_mu`. The world thread
   releases `work_mu` before it takes a session mutex. Those two
   locks are never held together. `paused` is the last word, at
-  offset 666868. The world thread stores 1 there after it
+  offset 675060. The world thread stores 1 there after it
   publishes a paused tick. Communication does not write it. The
-  region stays 666872 bytes.
+  region stays 675064 bytes.
 
 The simulation calls `proto_control_region_init`, which leaves
 `ready` at 0, then writes `nbytes` for each live map, then calls
@@ -145,7 +148,7 @@ items are not in the object array. The affordance block and the
 cargo block are not written to the store file. The memfd
 afford block is unfiltered. Omitting another actor's DEPOSIT, KICK, DESTROY, CREATE, and
 MODIFY_TERRAIN actions is a wire rule, not a region-size change. The region size
-stays 666872.
+stays 675064.
 
 The cache reserves `PROTO_MAP5_OBJECT_CAP` object slots.
 `object_count` is the live count. Unused slots stay zero.

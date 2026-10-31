@@ -29,7 +29,7 @@ Layout
 - multi-byte fields little-endian
 - ACTIONS trailing ids pad to 4 bytes
 - snapshot trailing order is cells, then objects. A ruleset5 snapshot then has the name table, then the affordance sets, then the cargo section. Other ruleset ids stop after the objects. Image length is `proto_map5_image_bytes(cell_count)`, not the literal 87688. The wire affordance trailer omits another actor's DEPOSIT action, and `action_count` is the number of records written.
-- `ruleset_id` follows `object_count`. 0 names no ruleset. 5 is ruleset5. `sim_tick` follows `reserved`. The cell record has a flags word. The object flags word is the old reserved word. HELLO is unchanged. The id is the ruleset contract (`ruleset.md`)
+- `ruleset_id` follows `object_count`. 0 names no ruleset. 5 is ruleset5. `sim_tick` follows `reserved`. The cell record has a flags word. `proto_map_object` is 40 bytes. `agent_mark` 0 zeroes the vital bytes and `actor_id`. HELLO is 104 bytes, with `game_id` still at offset 56. The id is the ruleset contract (`ruleset.md`)
 - `PROTO_VIEW_RESULT` carries `action_id`, `result_code`, and `detail`. It is distinct from `PROTO_VIEW_REJECT`.
 - `PROTO_VIEW_SAY` carries `account_id`, `text_len`, `name_len`, 80 text bytes, and 20 name bytes. `sizeof` is 112. The client sends `account_id` 0. A bad text length, a bad name length, a text byte that is not printable ASCII, a name byte that is not a letter or a digit, or a non-zero tail is `PROTO_VIEW_REJECT_BAD_FIELD`.
 

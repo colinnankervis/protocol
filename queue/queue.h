@@ -98,4 +98,27 @@ typedef struct proto_action_queue {
 	proto_action slot[PROTO_QUEUE_CAP];
 } proto_action_queue;
 
+/* One record per session, beside the queue, not in every slot.
+ * Communication writes it under the session mutex when it queues
+ * ENTER. Simulation reads it when it applies that ENTER.
+ * spawn_len 0 means the simulation default. caste_len is 0 in
+ * this cut. identity_kind is proto_identity_kind in map/map.h.
+ * Bytes past each length are 0.
+ */
+typedef struct proto_enter {
+	uint16_t spawn_len;
+	uint16_t identity_kind;
+	uint16_t caste_len;
+	uint16_t reserved0;
+	uint64_t family_id;
+	uint64_t actor_id;
+	uint8_t singleton;
+	uint8_t pad[7];
+	char spawn[64];
+	char caste[32];
+} proto_enter;
+
+_Static_assert(sizeof(struct proto_action) == 40u, "action slot");
+_Static_assert(sizeof(struct proto_enter) == 128u, "enter annex");
+
 #endif

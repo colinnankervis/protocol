@@ -14,12 +14,16 @@ gate, not the authorization.
 Opcodes
 -------
 
-`create`, `start`, `stop`, `restart`, `delete`, `create-agent`, and
-`delete-agent`. These are the catalog opcode strings. On the wire
-they are `proto_control_opcode` in `control/control.h`: create 1,
-start 2, stop 3, restart 4, delete 5, create-agent 6, delete-agent
-7. The first five are application admin only. Create-agent and
-delete-agent may also be sent by a game master of that catalog id.
+`create`, `start`, `stop`, `restart`, `delete`, `create-agent`,
+`delete-agent`, `create-family`, and `delete-family`. These are
+the catalog opcode strings. On the wire they are
+`proto_control_opcode` in `control/control.h`: create 1, start 2,
+stop 3, restart 4, delete 5, create-agent 6, delete-agent 7,
+create-family 8, delete-family 9. The first five are application
+admin only. Create-agent, delete-agent, create-family, and
+delete-family may also be sent by a game master of that catalog
+id. Create-family and delete-family put the family name in
+`config_name` and send the other name lengths as 0.
 The daemon re-checks the role in `core` and the catalog state
 before it acts. `actor_user_id` 0 is refused. A role that does not
 match clears `opcode` and does not mark the game failed.

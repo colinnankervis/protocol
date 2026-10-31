@@ -162,9 +162,16 @@ typedef struct proto_map_cell {
 	uint32_t flags;
 } proto_map_cell;
 
-/* Follows the cells, object_count times. flags is the same width as
- * the old reserved word, so an older object record still parses.
+/* Follows the cells, object_count times. The record is 40 bytes.
+ * A 24-byte object does not parse. flags remains at offset 20.
+ * agent_mark 0 means the three vital bytes and actor_id are absent.
  * This record does not carry quantity or inventory.
+ */
+/* agent_mark 0 means this object has no vitals. health, thirst,
+ * hunger, and actor_id are then 0. agent_mark 1 means the body
+ * carries PROTO_COMP_VITALS and PROTO_COMP_IDENTITY. A vital may
+ * be 0 while the mark is 1. actor_id is the login actor, or 0
+ * when the mark is 0.
  */
 typedef struct proto_map_object {
 	uint64_t object_id;
@@ -172,6 +179,12 @@ typedef struct proto_map_object {
 	int32_t y;
 	uint32_t designation_id;
 	uint32_t flags;
+	uint8_t agent_mark;
+	uint8_t health;
+	uint8_t thirst;
+	uint8_t hunger;
+	uint32_t tag_pad;
+	uint64_t actor_id;
 } proto_map_object;
 
 /* OBJ1 object file. object_count proto_map_object records follow.
@@ -190,7 +203,9 @@ typedef struct proto_object_chunk {
 _Static_assert(sizeof(struct proto_map_chunk) == 32u, "map chunk header");
 _Static_assert(sizeof(struct proto_map_cell) == 16u, "map cell");
 _Static_assert(PROTO_MAP_CELL_V1_SIZE == 12u, "version-1 cell");
-_Static_assert(sizeof(struct proto_map_object) == 24u, "map object");
+_Static_assert(sizeof(struct proto_map_object) == 40u, "map object");
+_Static_assert(offsetof(struct proto_map_object, agent_mark) == 24u, "agent mark");
+_Static_assert(offsetof(struct proto_map_object, actor_id) == 32u, "object actor");
 _Static_assert(sizeof(struct proto_object_chunk) == 24u, "object chunk");
 _Static_assert(offsetof(struct proto_map_cell, flags) == 12u, "cell flags");
 _Static_assert(offsetof(struct proto_map_object, flags) == 20u, "object flags");
@@ -266,6 +281,12 @@ typedef struct proto_obj5_chunk {
  *   size is 4 + 8 * count.
  * ACCOUNT (7): uint64 account id. size 8. This binds the entity
  *   to the login account. Kind remains the designation.
+ * VITALS (8): uint8 health, thirst, hunger, reserved. size 4.
+ *   Present only on a living agent body, together with IDENTITY.
+ * IDENTITY (9): kind, singleton, caste_len, pad, family_id,
+ *   actor_id, caste[32]. size 56. The pad keeps family_id aligned.
+ *   kind is proto_identity_kind. Absent on deer, halls, items,
+ *   terrain, and a corpse.
  */
 #define PROTO_MAP5_NAME_MAX 32u
 
@@ -276,8 +297,37 @@ enum proto_comp_type {
 	PROTO_COMP_QUANTITY = 4,
 	PROTO_COMP_CAPACITY = 5,
 	PROTO_COMP_INVENTORY = 6,
-	PROTO_COMP_ACCOUNT = 7
+	PROTO_COMP_ACCOUNT = 7,
+	PROTO_COMP_VITALS = 8,
+	PROTO_COMP_IDENTITY = 9
 };
+
+enum proto_identity_kind {
+	PROTO_IDENTITY_PLAYER = 1,
+	PROTO_IDENTITY_AGENT = 2,
+	PROTO_IDENTITY_FAMILY = 3
+};
+
+typedef struct proto_comp_vitals {
+	uint8_t health;
+	uint8_t thirst;
+	uint8_t hunger;
+	uint8_t reserved;
+} proto_comp_vitals;
+
+typedef struct proto_comp_identity {
+	uint8_t kind;
+	uint8_t singleton;
+	uint16_t caste_len;
+	uint32_t pad;
+	uint64_t family_id;
+	uint64_t actor_id;
+	char caste[32];
+} proto_comp_identity;
+
+_Static_assert(sizeof(struct proto_comp_vitals) == 4u, "vitals");
+_Static_assert(sizeof(struct proto_comp_identity) == 56u, "identity");
+_Static_assert(offsetof(struct proto_comp_identity, family_id) == 8u, "identity family");
 
 #define PROTO_OBJ5_ENTITY_BYTES 12u
 

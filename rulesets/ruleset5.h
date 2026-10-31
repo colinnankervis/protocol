@@ -35,4 +35,10 @@
 
 const struct sim_ruleset *sim_ruleset5_export(void);
 
+/* The world thread copies the session enter annex here before
+ * apply of ENTER. A null pointer clears it. The ruleset reads
+ * that copy when the new body is created and then clears it.
+ */
+void ruleset5_note_enter(const struct proto_enter *enter);
+
 #endif
