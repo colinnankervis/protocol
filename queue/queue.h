@@ -74,6 +74,13 @@
 #define PROTO_ACTION_MODIFY_TERRAIN 14u /* ruleset5 game master; cell in x, y; terrain in target_id */
 #define PROTO_ACTION_PICKUP 15u /* ruleset5; ground item in target_id; cell in x, y */
 #define PROTO_ACTION_DROP 16u /* ruleset5; carried item in target_id; cell in x, y */
+/* Offered to a game master while game.conf simulation_trace is on.
+ * TRACE_MODE target_id is 0 off, 1 unfiltered, 2 on-for-entity.
+ * TRACE_TARGET target_id is the actor or entity to keep. Zero is
+ * rejected. Neither command changes the map. x and y are 0.
+ */
+#define PROTO_ACTION_TRACE_MODE 17u
+#define PROTO_ACTION_TRACE_TARGET 18u
 
 typedef struct proto_action {
 	uint64_t seq;

@@ -369,7 +369,8 @@ typedef struct proto_comp_hdr {
  * Range for those two is Chebyshev distance at most 1.
  * Spare slots stay zero. actor_count and action_count are the
  * live prefixes. The memfd copy is unfiltered. The wire copy
- * omits another actor's DEPOSIT action.
+ * omits another actor's DEPOSIT action. TRACE_MODE and
+ * TRACE_TARGET are omitted the same way.
  *
  * The cargo block follows the affordance block. It is derived
  * cache, not part of the MAP5 or OBJ5 file. A pack's account_id
