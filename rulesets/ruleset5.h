@@ -19,8 +19,11 @@
  * item in range. PAUSE and UNPAUSE are offered when the pause
  * switch allows that player. The cache header sets
  * PROTO_MAP_PAUSE_GM while that switch is game master. That bit
- * is not stored. A paused tick offers unpause and
- * withholds the other player commands. The snapshot ruleset_id
+ * is not stored. A paused tick offers unpause and, while
+ * simulation_trace is on, TRACE_MODE and TRACE_TARGET to a game
+ * master. It withholds the other player commands. Those two
+ * trace commands still apply while the tick is paused and do
+ * not change the map. The snapshot ruleset_id
  * is 5. A ruleset5 snapshot appends that account's cargo section
  * after the affordance sets.
  * set_persist bit 0 is the game.conf flush switch. Bits 1 and 2

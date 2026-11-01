@@ -147,7 +147,8 @@ _Static_assert(sizeof(struct proto_view_hello) == 104u, "view hello");
  * action is proto_view_afford_action, then target_count
  * proto_afford_target records. action_count is the number of
  * action records that follow that actor header. The wire copy
- * omits another actor's entire DEPOSIT action, so that actor's
+ * omits another actor's entire DEPOSIT action, and omits
+ * TRACE_MODE and TRACE_TARGET the same way, so that actor's
  * action_count can be lower than the cache count. The owning
  * account still receives its own deposit targets. After those
  * sets, ruleset5 appends one cargo section: proto_view_cargo,
