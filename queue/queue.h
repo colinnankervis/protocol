@@ -90,6 +90,10 @@
  */
 #define PROTO_ACTION_TRACE_MODE 17u
 #define PROTO_ACTION_TRACE_TARGET 18u
+/* Marker only. The s-expression is the session capability annex,
+ * not this slot and not an ACTIONS id. The client never sends it.
+ */
+#define PROTO_ACTION_CAPABILITY 19u
 
 /* Counted prefix of resume_token. A client command is 1..this. */
 #define PROTO_RESUME_TOKEN_MAX 64u

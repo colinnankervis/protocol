@@ -428,7 +428,7 @@ typedef struct proto_map5_result {
 	uint32_t detail;
 	uint16_t token_len;
 	uint16_t reserved;
-	uint32_t reserved1;
+	uint32_t reserved1; /* 0 RESULT; 1 capability REJECT, result_code is the reason */
 	uint8_t resume_token[PROTO_RESUME_TOKEN_MAX];
 	uint64_t world_version;
 	uint64_t agent_version;
