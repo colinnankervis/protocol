@@ -51,7 +51,9 @@ enum proto_view_type {
 	PROTO_VIEW_REJECT = 6,
 	PROTO_VIEW_HEARTBEAT = 7,
 	PROTO_VIEW_RESULT = 8,
-	PROTO_VIEW_SAY = 9
+	PROTO_VIEW_SAY = 9,
+	PROTO_VIEW_DELTA = 10,
+	PROTO_VIEW_REQUEST_FULL = 11 /* nbytes 0; asks for a full snapshot */
 };
 
 /* One spoken line. text_len is 1..PROTO_SAY_MAX. name_len is
@@ -185,6 +187,63 @@ typedef struct proto_view_snapshot {
 	uint64_t agent_version;
 } proto_view_snapshot;
 
+/* PROTO_VIEW_DELTA payload. nbytes on the frame is this header
+ * plus every op. base_world_version is the version the ops apply
+ * to. world_version and agent_version are the counters after the
+ * ops. agent_version is the observing agent's counter. A full
+ * snapshot remains the fallback. PROTO_VIEW_MORE on a delta is
+ * not a continued view.
+ * Each op is proto_delta_op, then nbytes body bytes.
+ * CELL_REPLACE and CELL_ADD carry one proto_map_cell.
+ * CELL_REMOVE carries int32 x, int32 y.
+ * OBJECT_REPLACE and OBJECT_ADD carry proto_map_object, then
+ * uint16 name_len, uint16 name_reserved, name_len bytes, and
+ * zero pad to 4.
+ * OBJECT_REMOVE carries uint64 object_id.
+ * AFFORD_REPLACE and AFFORD_ADD carry uint64 actor_id, uint16
+ * action_id, uint16 target_count, uint32 reserved, then
+ * target_count proto_afford_target records.
+ * AFFORD_REMOVE carries uint64 actor_id, uint16 action_id,
+ * uint16 reserved0, uint32 reserved1.
+ * CARGO_REPLACE and CARGO_ADD carry uint64 account_id, uint64
+ * object_id, uint32 designation_id, int32 quantity, uint16
+ * name_len, uint16 reserved, then name_len bytes and zero pad
+ * to 4.
+ * CARGO_REMOVE carries uint64 account_id, uint64 object_id.
+ */
+enum proto_delta_code {
+	PROTO_DELTA_CELL_REPLACE = 1,
+	PROTO_DELTA_CELL_ADD = 2,
+	PROTO_DELTA_CELL_REMOVE = 3,
+	PROTO_DELTA_OBJECT_REPLACE = 4,
+	PROTO_DELTA_OBJECT_ADD = 5,
+	PROTO_DELTA_OBJECT_REMOVE = 6,
+	PROTO_DELTA_AFFORD_REPLACE = 7,
+	PROTO_DELTA_AFFORD_ADD = 8,
+	PROTO_DELTA_AFFORD_REMOVE = 9,
+	PROTO_DELTA_CARGO_REPLACE = 10,
+	PROTO_DELTA_CARGO_ADD = 11,
+	PROTO_DELTA_CARGO_REMOVE = 12
+};
+
+typedef struct proto_view_delta {
+	uint64_t generation;
+	uint32_t flags;
+	uint32_t op_count;
+	uint32_t ruleset_id;
+	uint32_t reserved;
+	uint64_t sim_tick;
+	uint64_t base_world_version;
+	uint64_t world_version;
+	uint64_t agent_version;
+} proto_view_delta;
+
+typedef struct proto_delta_op {
+	uint16_t code; /* proto_delta_code */
+	uint16_t reserved;
+	uint32_t nbytes; /* body bytes after this header */
+} proto_delta_op;
+
 /* Present only on a ruleset5 snapshot, after the object records. */
 typedef struct proto_view_names {
 	uint32_t count;
@@ -313,6 +372,11 @@ typedef struct proto_view_result {
 } proto_view_result;
 
 _Static_assert(sizeof(struct proto_view_snapshot) == 56u, "snapshot");
+_Static_assert(sizeof(struct proto_view_delta) == 56u, "delta");
+_Static_assert(offsetof(struct proto_view_delta, base_world_version) == 32u, "delta base");
+_Static_assert(offsetof(struct proto_view_delta, world_version) == 40u, "delta world");
+_Static_assert(offsetof(struct proto_view_delta, agent_version) == 48u, "delta agent");
+_Static_assert(sizeof(struct proto_delta_op) == 8u, "delta op");
 _Static_assert(offsetof(struct proto_view_snapshot, flags) == 8u, "snap flags");
 _Static_assert(offsetof(struct proto_view_snapshot, ruleset_id) == 20u, "snap ruleset");
 _Static_assert(offsetof(struct proto_view_snapshot, reserved) == 24u, "snap reserved");

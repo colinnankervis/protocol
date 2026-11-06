@@ -103,6 +103,10 @@ typedef struct proto_control_session {
  * world thread. Neither is held while a session mutex is held.
  * paused is 1 while the published tick is paused. The world
  * thread stores it after publish. Communication does not write it.
+ * reserved1 is the full-snapshot request. Communication stores 1
+ * after PROTO_VIEW_REQUEST_FULL. The world thread exchanges it
+ * to 0 before tick close. A 1 makes that publish a full snapshot.
+ * The word does not change the region size.
  */
 typedef struct proto_control_region {
 	uint32_t magic;
@@ -110,7 +114,7 @@ typedef struct proto_control_region {
 	uint16_t reserved0;
 	uint32_t ready;
 	uint32_t map_count;
-	uint32_t reserved1;
+	uint32_t reserved1; /* 1 asks for a full snapshot on the next publish */
 	uint32_t reserved2;
 	struct proto_control_map_slot map[PROTO_CONTROL_REGION_MAP_CAP];
 	struct proto_control_session session[PROTO_CONTROL_REGION_SESSION_CAP];
