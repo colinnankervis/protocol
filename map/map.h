@@ -385,6 +385,7 @@ typedef struct proto_map5_tail {
 	uint64_t sim_tick;
 	uint32_t pub_count;
 	uint32_t result_count;
+	uint64_t world_version; /* not generation, not sim_tick */
 } proto_map5_tail;
 
 typedef struct proto_map5_pub {
@@ -400,6 +401,7 @@ typedef struct proto_map5_pub {
 	uint16_t name_len;
 	uint16_t reserved;
 	char name[PROTO_MAP5_NAME_MAX];
+	uint64_t agent_version; /* player account's counter, else 0 */
 } proto_map5_pub;
 
 /* One applied action in the tick that published this image.
@@ -408,6 +410,8 @@ typedef struct proto_map5_pub {
  * otherwise. target_id is 0 when the action had no target.
  * token_len and resume_token are copied from the applied slot.
  * They are not interpreted. Bytes past token_len are 0.
+ * world_version and agent_version are the counters after the
+ * action. agent_version is the acting agent's counter.
  * Same layout as proto_view_result.
  */
 typedef struct proto_map5_result {
@@ -421,6 +425,8 @@ typedef struct proto_map5_result {
 	uint16_t reserved;
 	uint32_t reserved1;
 	uint8_t resume_token[PROTO_RESUME_TOKEN_MAX];
+	uint64_t world_version;
+	uint64_t agent_version;
 } proto_map5_result;
 
 /* One legal target. entity_id 0 names the cell (x, y). Harvest
@@ -515,12 +521,18 @@ _Static_assert(offsetof(struct proto_obj5_entity, comp_count) == 8u, "comp count
 _Static_assert(offsetof(struct proto_obj5_entity, reserved) == 10u, "entity reserved");
 _Static_assert(PROTO_OBJ5_ENTITY_BYTES == 12u, "on-disk entity prefix");
 _Static_assert(sizeof(struct proto_comp_hdr) == 4u, "component header");
-_Static_assert(sizeof(struct proto_map5_tail) == 16u, "map5 tail");
-_Static_assert(sizeof(struct proto_map5_pub) == 80u, "map5 pub");
+_Static_assert(sizeof(struct proto_map5_tail) == 24u, "map5 tail");
+_Static_assert(offsetof(struct proto_map5_tail, world_version) == 16u, "map5 world");
+_Static_assert(sizeof(struct proto_map5_pub) == 88u, "map5 pub");
 _Static_assert(offsetof(struct proto_map5_pub, name) == 48u, "pub name");
-_Static_assert(sizeof(struct proto_map5_result) == 104u, "map5 result");
+_Static_assert(offsetof(struct proto_map5_pub, agent_version) == 80u, "pub agent");
+_Static_assert(sizeof(struct proto_map5_result) == 120u, "map5 result");
 _Static_assert(offsetof(struct proto_map5_result, resume_token) == 40u,
 	       "map5 result token");
+_Static_assert(offsetof(struct proto_map5_result, world_version) == 104u,
+	       "map5 result world");
+_Static_assert(offsetof(struct proto_map5_result, agent_version) == 112u,
+	       "map5 result agent");
 _Static_assert(sizeof(struct proto_afford_target) == 16u, "afford target");
 _Static_assert(sizeof(struct proto_map5_afford_action) == 136u, "afford action");
 _Static_assert(sizeof(struct proto_map5_afford_actor) == 2192u, "afford actor");

@@ -167,6 +167,9 @@ _Static_assert(sizeof(struct proto_view_hello) == 104u, "view hello");
  * ruleset_id and the same sim_tick. PROTO_VIEW_PAUSED means
  * the ruleset5 tick is paused. PROTO_VIEW_PAUSE_GM means the
  * pause switch is gm. HELLO does not carry these ids.
+ * world_version and agent_version are simulation counters.
+ * They are not generation and they are not sim_tick.
+ * agent_version is the observing agent's counter.
  */
 #define PROTO_VIEW_NAME_MAX PROTO_MAP5_NAME_MAX
 
@@ -178,6 +181,8 @@ typedef struct proto_view_snapshot {
 	uint32_t ruleset_id;
 	uint32_t reserved;
 	uint64_t sim_tick;
+	uint64_t world_version;
+	uint64_t agent_version;
 } proto_view_snapshot;
 
 /* Present only on a ruleset5 snapshot, after the object records. */
@@ -288,7 +293,9 @@ static inline void proto_view_reject_echo(struct proto_view_rejection *rej,
  * as proto_map5_result, so a cache record can be copied onto the
  * wire. detail is optional and is 0 when it carries nothing.
  * token_len and resume_token are the command token, copied
- * unchanged. Bytes past token_len are 0.
+ * unchanged. Bytes past token_len are 0. world_version and
+ * agent_version are the counters after this action.
+ * agent_version is the acting agent's counter.
  */
 typedef struct proto_view_result {
 	uint64_t seq;
@@ -301,12 +308,16 @@ typedef struct proto_view_result {
 	uint16_t reserved;
 	uint32_t reserved1;
 	uint8_t resume_token[PROTO_RESUME_TOKEN_MAX];
+	uint64_t world_version;
+	uint64_t agent_version;
 } proto_view_result;
 
-_Static_assert(sizeof(struct proto_view_snapshot) == 40u, "snapshot");
+_Static_assert(sizeof(struct proto_view_snapshot) == 56u, "snapshot");
 _Static_assert(offsetof(struct proto_view_snapshot, flags) == 8u, "snap flags");
 _Static_assert(offsetof(struct proto_view_snapshot, ruleset_id) == 20u, "snap ruleset");
 _Static_assert(offsetof(struct proto_view_snapshot, reserved) == 24u, "snap reserved");
+_Static_assert(offsetof(struct proto_view_snapshot, world_version) == 40u, "snap world");
+_Static_assert(offsetof(struct proto_view_snapshot, agent_version) == 48u, "snap agent");
 _Static_assert(sizeof(struct proto_view_affords) == 8u, "afford header");
 _Static_assert(sizeof(struct proto_view_afford_actor) == 16u, "afford actor");
 _Static_assert(sizeof(struct proto_view_afford_action) == 8u, "afford action");
@@ -332,10 +343,14 @@ typedef struct proto_view_say {
 _Static_assert(sizeof(struct proto_view_rejection) == 72u, "view rejection");
 _Static_assert(offsetof(struct proto_view_rejection, resume_token) == 8u,
 	       "reject token");
-_Static_assert(sizeof(struct proto_view_result) == 104u, "view result");
+_Static_assert(sizeof(struct proto_view_result) == 120u, "view result");
 _Static_assert(offsetof(struct proto_view_result, token_len) == 32u, "result token");
 _Static_assert(offsetof(struct proto_view_result, resume_token) == 40u,
 	       "result token bytes");
+_Static_assert(offsetof(struct proto_view_result, world_version) == 104u,
+	       "result world");
+_Static_assert(offsetof(struct proto_view_result, agent_version) == 112u,
+	       "result agent");
 _Static_assert(sizeof(struct proto_view_result) == sizeof(struct proto_map5_result),
 	       "result matches cache");
 _Static_assert(sizeof(struct proto_view_say) == 112u, "say record");
