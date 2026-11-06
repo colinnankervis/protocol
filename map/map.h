@@ -52,6 +52,7 @@
 #define PROTOCOL_MAP_H
 
 #include "common.h"
+#include "queue/queue.h"
 
 #include <stddef.h>
 
@@ -405,6 +406,9 @@ typedef struct proto_map5_pub {
  * result_code is proto_result_code in view/view.h. detail is the
  * terrain id when movement is rejected for terrain, and 0
  * otherwise. target_id is 0 when the action had no target.
+ * token_len and resume_token are copied from the applied slot.
+ * They are not interpreted. Bytes past token_len are 0.
+ * Same layout as proto_view_result.
  */
 typedef struct proto_map5_result {
 	uint64_t seq;
@@ -413,6 +417,10 @@ typedef struct proto_map5_result {
 	uint16_t action_id;
 	uint16_t result_code;
 	uint32_t detail;
+	uint16_t token_len;
+	uint16_t reserved;
+	uint32_t reserved1;
+	uint8_t resume_token[PROTO_RESUME_TOKEN_MAX];
 } proto_map5_result;
 
 /* One legal target. entity_id 0 names the cell (x, y). Harvest
@@ -510,7 +518,9 @@ _Static_assert(sizeof(struct proto_comp_hdr) == 4u, "component header");
 _Static_assert(sizeof(struct proto_map5_tail) == 16u, "map5 tail");
 _Static_assert(sizeof(struct proto_map5_pub) == 80u, "map5 pub");
 _Static_assert(offsetof(struct proto_map5_pub, name) == 48u, "pub name");
-_Static_assert(sizeof(struct proto_map5_result) == 32u, "map5 result");
+_Static_assert(sizeof(struct proto_map5_result) == 104u, "map5 result");
+_Static_assert(offsetof(struct proto_map5_result, resume_token) == 40u,
+	       "map5 result token");
 _Static_assert(sizeof(struct proto_afford_target) == 16u, "afford target");
 _Static_assert(sizeof(struct proto_map5_afford_action) == 136u, "afford action");
 _Static_assert(sizeof(struct proto_map5_afford_actor) == 2192u, "afford actor");

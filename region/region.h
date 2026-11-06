@@ -59,7 +59,7 @@
 #define PROTO_CONTROL_REGION_READY 1u
 #define PROTO_CONTROL_REGION_MAP_CAP 8u
 /* Fixed table. One session is one queue of PROTO_QUEUE_CAP slots.
- * 64 sessions keep the region near 650 KiB. Raising this changes
+ * 64 sessions keep the region near 1.6 MiB. Raising this changes
  * sizeof(struct proto_control_region), so the pair must be rebuilt
  * and restarted. Player objects plus the map's own objects must
  * also fit in PROTO_VIEW_MAX_OBJECTS.
@@ -158,12 +158,12 @@ _Static_assert(offsetof(struct proto_control_session, space) == 88u,
 	       "session space");
 _Static_assert(offsetof(struct proto_control_session, queue) == 136u,
 	       "session queue");
-_Static_assert(sizeof(struct proto_control_session) == 10536u, "session size");
-_Static_assert(offsetof(struct proto_control_session, enter) == 10408u, "enter annex");
-_Static_assert(offsetof(struct proto_control_region, work_mu) == 674968u,
+_Static_assert(sizeof(struct proto_control_session) == 26920u, "session size");
+_Static_assert(offsetof(struct proto_control_session, enter) == 26792u, "enter annex");
+_Static_assert(offsetof(struct proto_control_region, work_mu) == 1723544u,
 	       "work mutex");
-_Static_assert(offsetof(struct proto_control_region, paused) == 675060u, "paused");
-_Static_assert(sizeof(struct proto_control_region) == 675064u, "region size");
+_Static_assert(offsetof(struct proto_control_region, paused) == 1723636u, "paused");
+_Static_assert(sizeof(struct proto_control_region) == 1723640u, "region size");
 
 static inline void proto_control_region_publish(struct proto_control_region *region)
 {

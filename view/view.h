@@ -34,6 +34,7 @@
 #include "queue/queue.h"
 
 #include <stddef.h>
+#include <string.h>
 
 #define PROTO_VIEW_MAGIC PROTO_FOURCC('V', 'E', 'W', '1')
 
@@ -254,13 +255,40 @@ typedef struct proto_view_command {
 
 typedef struct proto_view_rejection {
 	uint16_t reason; /* proto_view_reject */
-	uint16_t reserved;
+	uint16_t token_len; /* echoed command token_len, 0 if none */
 	uint32_t action_id;
+	uint8_t resume_token[PROTO_RESUME_TOKEN_MAX];
 } proto_view_rejection;
+
+/* Copy the command token onto an admission REJECT. token_len is
+ * copied unchanged, including 0 and values above the cap. At most
+ * PROTO_RESUME_TOKEN_MAX bytes are copied. A NULL command leaves
+ * token_len 0.
+ */
+static inline void proto_view_reject_echo(struct proto_view_rejection *rej,
+					   uint16_t reason, uint32_t action_id,
+					   const struct proto_action *cmd)
+{
+	uint16_t n;
+
+	memset(rej, 0, sizeof *rej);
+	rej->reason = reason;
+	rej->action_id = action_id;
+	if (cmd == NULL)
+		return;
+	rej->token_len = cmd->token_len;
+	n = cmd->token_len;
+	if (n > PROTO_RESUME_TOKEN_MAX)
+		n = (uint16_t)PROTO_RESUME_TOKEN_MAX;
+	if (n != 0)
+		memcpy(rej->resume_token, cmd->resume_token, n);
+}
 
 /* PROTO_VIEW_RESULT payload. One applied action. The same fields
  * as proto_map5_result, so a cache record can be copied onto the
  * wire. detail is optional and is 0 when it carries nothing.
+ * token_len and resume_token are the command token, copied
+ * unchanged. Bytes past token_len are 0.
  */
 typedef struct proto_view_result {
 	uint64_t seq;
@@ -269,6 +297,10 @@ typedef struct proto_view_result {
 	uint16_t action_id;
 	uint16_t result_code; /* proto_result_code */
 	uint32_t detail;
+	uint16_t token_len;
+	uint16_t reserved;
+	uint32_t reserved1;
+	uint8_t resume_token[PROTO_RESUME_TOKEN_MAX];
 } proto_view_result;
 
 _Static_assert(sizeof(struct proto_view_snapshot) == 40u, "snapshot");
@@ -297,6 +329,13 @@ typedef struct proto_view_say {
 	uint8_t name[PROTO_SAY_NAME_MAX];
 } proto_view_say;
 
+_Static_assert(sizeof(struct proto_view_rejection) == 72u, "view rejection");
+_Static_assert(offsetof(struct proto_view_rejection, resume_token) == 8u,
+	       "reject token");
+_Static_assert(sizeof(struct proto_view_result) == 104u, "view result");
+_Static_assert(offsetof(struct proto_view_result, token_len) == 32u, "result token");
+_Static_assert(offsetof(struct proto_view_result, resume_token) == 40u,
+	       "result token bytes");
 _Static_assert(sizeof(struct proto_view_result) == sizeof(struct proto_map5_result),
 	       "result matches cache");
 _Static_assert(sizeof(struct proto_view_say) == 112u, "say record");

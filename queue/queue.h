@@ -32,8 +32,13 @@
  * fails those checks after publish.
  *
  * KICK, DESTROY, CREATE, and MODIFY_TERRAIN are game-master
- * actions. The login kind arrives on ENTER reserved0 and stays
- * on the player until LEAVE. It is not an OBJ5 component.
+ * actions. The login kind arrives on the ENTER annex
+ * proto_enter.reserved0 and stays on the player until LEAVE.
+ * It is not an OBJ5 component. A client command carries
+ * token_len 1..PROTO_RESUME_TOKEN_MAX and that many bytes in
+ * resume_token. Bytes past token_len are 0. token_len 0 is
+ * illegal on a PROTO_VIEW_COMMAND. ENTER and LEAVE are queued
+ * by the communication daemon and keep token_len 0.
  * KICK names a player cell and does not change the world. The
  * result target_id is that account so communication can close
  * the socket, which posts LEAVE. DESTROY names the one body on
@@ -49,6 +54,8 @@
 #define PROTOCOL_QUEUE_H
 
 #include "common.h"
+
+#include <stddef.h>
 
 #define PROTO_QUEUE_MAGIC PROTO_FOURCC('Q', 'U', 'E', '1')
 #define PROTO_QUEUE_CAP 256u
@@ -84,15 +91,24 @@
 #define PROTO_ACTION_TRACE_MODE 17u
 #define PROTO_ACTION_TRACE_TARGET 18u
 
+/* Counted prefix of resume_token. A client command is 1..this. */
+#define PROTO_RESUME_TOKEN_MAX 64u
+
+static inline int proto_resume_token_ok(uint16_t token_len)
+{
+	return token_len >= 1u && token_len <= PROTO_RESUME_TOKEN_MAX;
+}
+
 typedef struct proto_action {
 	uint64_t seq;
 	uint64_t actor_id;
 	uint16_t action_id;
-	uint16_t reserved0;
+	uint16_t token_len; /* 1..PROTO_RESUME_TOKEN_MAX on a client command */
 	uint32_t reserved1;
 	int32_t x;
 	int32_t y;
 	uint64_t target_id;
+	uint8_t resume_token[PROTO_RESUME_TOKEN_MAX];
 } proto_action;
 
 typedef struct proto_action_queue {
@@ -127,7 +143,10 @@ typedef struct proto_enter {
 	char caste[32];
 } proto_enter;
 
-_Static_assert(sizeof(struct proto_action) == 40u, "action slot");
+_Static_assert(sizeof(struct proto_action) == 104u, "action slot");
+_Static_assert(offsetof(struct proto_action, token_len) == 18u, "token len");
+_Static_assert(offsetof(struct proto_action, resume_token) == 40u, "token bytes");
+_Static_assert(PROTO_RESUME_TOKEN_MAX == 64u, "token cap");
 _Static_assert(sizeof(struct proto_enter) == 128u, "enter annex");
 
 #endif
