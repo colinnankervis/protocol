@@ -53,4 +53,11 @@ const struct sim_ruleset *sim_ruleset5_export(void);
  */
 void ruleset5_note_enter(const struct proto_enter *enter);
 
+/* Parse one capability-request annex and apply move-to, harvest,
+ * or deposit. bytes are the annex copy. The marker slot is not
+ * applied as an action. Does not eval.
+ */
+void ruleset5_apply_capability(void *state, const struct proto_action *slot,
+			       const uint8_t *bytes, uint32_t nbytes);
+
 #endif

@@ -53,8 +53,16 @@ enum proto_view_type {
 	PROTO_VIEW_RESULT = 8,
 	PROTO_VIEW_SAY = 9,
 	PROTO_VIEW_DELTA = 10,
-	PROTO_VIEW_REQUEST_FULL = 11 /* nbytes 0; asks for a full snapshot */
+	PROTO_VIEW_REQUEST_FULL = 11, /* nbytes 0; asks for a full snapshot */
+	PROTO_VIEW_CAPABILITY = 12 /* nbytes is the s-expression; no proto_action */
 };
+
+/* One capability-request s-expression. nbytes on the frame is the
+ * length. 0 and anything above this max are a bad length. Printable
+ * ASCII is 0x20..0x7E, plus tab, LF, and CR. The bytes live in the
+ * control-region annex, not in a proto_action.
+ */
+#define PROTO_CAPABILITY_MAX 1024u
 
 /* One spoken line. text_len is 1..PROTO_SAY_MAX. name_len is
  * 1..PROTO_SAY_NAME_MAX. Bytes past each length are 0. The name
@@ -68,7 +76,10 @@ enum proto_view_type {
 
 /* Gameplay outcome of one applied action. REJECT stays the
  * admission failure (bad token, flood, full queue) that happens
- * before the slot is applied. RESULT is what apply decided.
+ * before the slot is applied. A capability packet that fails
+ * validation is also a REJECT, after the bytes are queued.
+ * proto_map5_result.reserved1 is 1 on that row and 0 on a RESULT.
+ * RESULT is what apply decided.
  * OK is success. REJECTED is a move into water, mountain, or
  * off the grid. Deposit returns REJECTED with detail 0 only
  * when the restore insert fails and the id is not back in the
@@ -112,8 +123,33 @@ enum proto_view_reject {
 	PROTO_VIEW_REJECT_NOT_ALLOWED = 2,
 	PROTO_VIEW_REJECT_FLOOD = 3,
 	PROTO_VIEW_REJECT_BAD_FIELD = 4,
-	PROTO_VIEW_REJECT_QUEUE_FULL = 5
+	PROTO_VIEW_REJECT_QUEUE_FULL = 5,
+	PROTO_VIEW_REJECT_STALE = 6, /* world-version or agent-version behind */
+	PROTO_VIEW_REJECT_EXPIRED = 7,
+	PROTO_VIEW_REJECT_BAD_SCHEMA = 8,
+	PROTO_VIEW_REJECT_UNKNOWN = 9 /* affordance-id is not registered */
 };
+
+/* 1 when every byte is printable ASCII or tab, LF, or CR, and the
+ * length is 1..PROTO_CAPABILITY_MAX. 0 otherwise. A failure is
+ * refused before the s-expression is parsed.
+ */
+static inline int proto_capability_bytes_ok(const uint8_t *bytes, uint32_t n)
+{
+	uint32_t i;
+
+	if (bytes == NULL || n == 0 || n > PROTO_CAPABILITY_MAX)
+		return 0;
+	for (i = 0; i < n; i++) {
+		uint8_t c = bytes[i];
+
+		if (c == '\t' || c == '\n' || c == '\r')
+			continue;
+		if (c < 0x20 || c > 0x7e)
+			return 0;
+	}
+	return 1;
+}
 
 /* Comm sends this after it accepts the login key. The client does
  * not send it, and this record is not the first message on the
