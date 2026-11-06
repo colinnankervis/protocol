@@ -377,6 +377,11 @@ typedef struct proto_comp_hdr {
  * cache, not part of the MAP5 or OBJ5 file. A pack's account_id
  * is the player account. Items in a pack are contained entities
  * and are absent from the object array and from proto_map5_pub.
+ *
+ * proto_map5_publish follows the cargo block. It is derived
+ * cache, not part of the STR5 file. kind 0 is a full snapshot.
+ * kind 1 is a delta. Communication copies ops onto
+ * PROTO_VIEW_DELTA and does not read the codes.
  */
 #define PROTO_MAP5_AFFORD_ACTORS 128u
 #define PROTO_MAP5_AFFORD_ACTIONS 16u
@@ -488,10 +493,29 @@ typedef struct proto_map5_cargos {
 	struct proto_map5_cargo_pack packs[PROTO_MAP5_CARGO_PACKS];
 } proto_map5_cargos;
 
+/* Cache record after the cargo block. Not part of the STR5 file.
+ * FULL means the next wire view is a snapshot. DELTA means the
+ * ops are the body of PROTO_VIEW_DELTA. op_bytes is the live
+ * prefix of ops. agent_version on the wire is filled per observer.
+ */
+#define PROTO_PUBLISH_FULL 0u
+#define PROTO_PUBLISH_DELTA 1u
+#define PROTO_DELTA_MAX 8192u
+
+typedef struct proto_map5_publish {
+	uint32_t kind;
+	uint32_t op_count;
+	uint64_t base_world_version;
+	uint64_t world_version;
+	uint32_t op_bytes;
+	uint32_t reserved; /* 0 */
+	uint8_t ops[PROTO_DELTA_MAX];
+} proto_map5_publish;
+
 /* Bytes of one ruleset5 cache image. cell_count is the live
- * cell count. Object slots, results, the affordance block, and
- * the cargo block are fixed, so the triple-buffer stride does
- * not change when a predicate is added.
+ * cell count. Object slots, results, the affordance block, the
+ * cargo block, and the publish block are fixed, so the
+ * triple-buffer stride does not change when a predicate is added.
  */
 static inline size_t proto_map5_image_bytes(uint32_t cell_count)
 {
@@ -502,7 +526,8 @@ static inline size_t proto_map5_image_bytes(uint32_t cell_count)
 	       (size_t)PROTO_MAP5_OBJECT_CAP * sizeof(struct proto_map5_pub) +
 	       (size_t)PROTO_MAP5_RESULT_CAP * sizeof(struct proto_map5_result) +
 	       sizeof(struct proto_map5_affords) +
-	       sizeof(struct proto_map5_cargos);
+	       sizeof(struct proto_map5_cargos) +
+	       sizeof(struct proto_map5_publish);
 }
 
 _Static_assert(sizeof(struct proto_map5_chunk) == 32u, "map5 chunk");
@@ -548,6 +573,10 @@ _Static_assert(sizeof(struct proto_map5_cargo_pack) == 464u, "cargo pack");
 _Static_assert(offsetof(struct proto_map5_cargo_pack, items) == 16u, "cargo items");
 _Static_assert(sizeof(struct proto_map5_cargos) == 59400u, "cargo block");
 _Static_assert(offsetof(struct proto_map5_cargos, packs) == 8u, "cargo packs");
+_Static_assert(sizeof(struct proto_map5_publish) == 8224u, "publish block");
+_Static_assert(offsetof(struct proto_map5_publish, base_world_version) == 8u,
+	       "publish base");
+_Static_assert(offsetof(struct proto_map5_publish, ops) == 32u, "publish ops");
 _Static_assert(PROTO_MAP5_CARGO_CAP == 8u, "cargo cap");
 _Static_assert(PROTO_MAP5_CARGO_PACKS == 128u, "cargo packs cap");
 _Static_assert(PROTO_MAP5_MAGIC != PROTO_MAP_MAGIC, "MAP5 is not MAP1");
