@@ -1,44 +1,37 @@
 # Phase 2a: Family key sharing and actor_id tagging
 
-Protocol / communication-daemon side of family support. Companion to the agent note `phase2b-worker-demux.md`.
+Protocol / communication-daemon side. Companion to agent `phase2b-worker-demux.md` and the simulation/communication notes.
 
-## Family login
+## Entity creation
 
-Login type `PROTO_LOGIN_AGENT_FAMILY` (3). The communication daemon matches the key against the game’s `family` table, loads the `family_actor` roster (capped), and sends HELLO with the family account id.
+The simulation controls create/destroy of entities, including map placement. A new entity is created with:
 
-A family may open any number of concurrent TCP connections, each authenticating with the same family key. The key identifies the connection as belonging to that family. After login, the daemon does not care which worker owns which script; it only cares about the mapping of `entity_id` to `actor_id`.
+- `family_membership`
+- `caste_type`
+- `actor_id` (1:1 with `entity_id` in the sim)
 
-## actor_id as universal routing key
+`family_membership` tells communication which connection(s) to use. `caste_type` selects the lane. A Lisp script is responsible for one or more `actor_id`s of the same `caste_type`.
 
-`actor_id` is 1:1 with an entity body. It is required on every frame used for routing:
+## Views
 
-- snapshot
-- command
-- result
-- reject
-- capability-request
-- delta (when present)
+Each `actor_id` receives its own snapshots/deltas for its body, based on its location in the simulation.
 
-The daemon:
+## Connections
 
-- fans a view out per relevant `actor_id` (or tags a shared view),
-- routes an inbound command to the connection that currently owns that `actor_id`,
-- echoes `actor_id` on every RESULT and REJECT.
+Communication accepts multiple concurrent logins for the same family key. Caps on concurrent connections per family key are specified in `agenthost.conf` and enforced by communication (or by the agenthost refusing to spawn beyond the cap).
 
-A singleton client or singleton agent is the one-connection, one-actor degenerate case of the same rules.
+## Routing
 
-## Coexistence with existing wire increments
+A protocol message from the simulation is routed to the connection for the family; the worker C-layer updates its roster. `actor_id` is required on every routing frame.
 
-Resume-token, world-version / agent-version, deltas, and capability-request stay as they are. `actor_id` is added to the frames that currently lack it. The human client continues to use the binary command path; the agent path continues to use capability-request (or binary) with the token and versions.
+## Frame layouts
+
+Concrete layout changes (adding `actor_id`, `family_membership`, `caste_type` / `caste_id` where missing on snapshot, command, result, reject, capability-request, delta, and the new spawn/death frames) are TBD and will be developed with the protocol and communication implementers.
 
 ## Done
 
-- Multiple concurrent logins with the same family key are accepted.
-- Every routing frame carries `actor_id`.
-- Views are fanned (or tagged) by `actor_id`.
-- Commands are routed by `actor_id` to the owning connection.
-- RESULT and REJECT echo both the resume-token and the `actor_id`.
-- The harvest loop still completes for a singleton agent.
-- A family with two workers can each receive views and send commands for the `actor_id`s they own.
-
-No live `actor_id`s are stored in MySQL. The daemon learns ownership from the connections themselves (or from a lightweight registration message) at runtime.
+- Multiple concurrent family-key connections accepted.
+- Per-`actor_id` views.
+- Spawn/death and ordinary frames route by family + `actor_id`.
+- Caps respected.
+- Singleton remains the degenerate one-actor case.
