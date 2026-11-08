@@ -1,22 +1,18 @@
-# GM load / unload admin command
+# GM load / unload / slots admin command
 
-Post-Phase-1 GM commands that load or unload a singleton script in an agentworker slot. Companion to agent `docs/architecture/gm-load-unload.md`.
+Post-Phase-1 GM commands that inspect, load, or unload a singleton script in an agentworker slot. Companion to agent `docs/architecture/gm-load-unload.md`.
 
-## Command shape
+## Command shapes
 
-A small admin frame (or reuse of an existing GM frame) carries:
+- `slots <worker>` — query. Reply is one line per slot: slot, selector, `caste_id`, ready/not-ready.
+- `load <worker> <slot> <selector> <caste_id>`
+- `unload <worker> <slot>`
 
-- worker name
-- slot
-- selector (script / key identity)
-- `caste_id` (recorded, not yet used for routing)
-- opcode (load or unload)
-
-Communication routes the frame to the agenthost. The agenthost translates it into `PLANE_OP_LOAD` or `PLANE_OP_CLEAR`. No new world action ids are required. Simulation is not on this path.
+A small admin frame (or reuse of an existing GM frame) carries the fields. Communication routes it to the agenthost. The agenthost answers the query directly or translates load/unload into `PLANE_OP_LOAD` / `PLANE_OP_CLEAR`. No new world action ids are required. Simulation is not on this path.
 
 ## Status
 
-The reply carries the same status codes Phase 1 already defines for LOAD and CLEAR. The client displays them to the GM.
+Load and unload replies carry the same status codes Phase 1 already defines. The slots reply is plain text. The client displays either to the GM.
 
 ## Out of scope
 
