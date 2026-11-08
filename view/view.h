@@ -54,7 +54,9 @@ enum proto_view_type {
 	PROTO_VIEW_SAY = 9,
 	PROTO_VIEW_DELTA = 10,
 	PROTO_VIEW_REQUEST_FULL = 11, /* nbytes 0; asks for a full snapshot */
-	PROTO_VIEW_CAPABILITY = 12 /* nbytes is the s-expression; no proto_action */
+	PROTO_VIEW_CAPABILITY = 12, /* nbytes is the s-expression; no proto_action */
+	PROTO_VIEW_GM = 13, /* game master -> comm; proto_gm_admin */
+	PROTO_VIEW_GM_REPLY = 14 /* comm -> that client; proto_gm_reply */
 };
 
 /* One capability-request s-expression. nbytes on the frame is the
@@ -459,5 +461,105 @@ _Static_assert(offsetof(struct proto_view_say, name) == 92u, "say name");
 _Static_assert(offsetof(struct proto_view_result, result_code) ==
 		       offsetof(struct proto_map5_result, result_code),
 	       "result code offset");
+
+/* Game-master slots / load / unload. Comm forwards the record to
+ * agenthost and returns proto_gm_reply on the same client socket.
+ * Lengths are the authority. Bytes past each length are 0.
+ * worker and selector are a letter, then letters, digits, '_', or
+ * '-'. slot is 0..7. caste_id is 1..2147483647 on load and 0
+ * otherwise. This is not an action and it is not queued for sim.
+ */
+enum proto_gm_op {
+	PROTO_GM_SLOTS = 1,
+	PROTO_GM_UNLOAD = 2,
+	PROTO_GM_LOAD = 3
+};
+
+typedef struct proto_gm_admin {
+	uint16_t op;
+	uint16_t slot;
+	int32_t caste_id;
+	uint8_t worker_len;
+	uint8_t selector_len;
+	uint16_t reserved;
+	uint8_t worker[32];
+	uint8_t selector[32];
+} proto_gm_admin;
+
+#define PROTO_GM_TEXT_MAX 512u
+
+typedef struct proto_gm_reply {
+	uint16_t op;
+	uint16_t status;
+	uint16_t text_len;
+	uint16_t reserved;
+	uint8_t text[PROTO_GM_TEXT_MAX];
+} proto_gm_reply;
+
+_Static_assert(sizeof(struct proto_gm_admin) == 76u, "gm admin");
+_Static_assert(offsetof(struct proto_gm_admin, caste_id) == 4u, "gm caste");
+_Static_assert(offsetof(struct proto_gm_admin, worker) == 12u, "gm worker");
+_Static_assert(offsetof(struct proto_gm_admin, selector) == 44u, "gm selector");
+_Static_assert(sizeof(struct proto_gm_reply) == 520u, "gm reply");
+_Static_assert(offsetof(struct proto_gm_reply, text) == 8u, "gm text");
+
+static inline int proto_gm_name_ok(const uint8_t *bytes, uint8_t len, size_t cap)
+{
+	uint8_t i;
+
+	if (bytes == NULL || len == 0 || (size_t)len > 31u || (size_t)len >= cap)
+		return 0;
+	if (!((bytes[0] >= 'A' && bytes[0] <= 'Z') ||
+	      (bytes[0] >= 'a' && bytes[0] <= 'z')))
+		return 0;
+	for (i = 1; i < len; i++) {
+		uint8_t c = bytes[i];
+
+		if ((c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') ||
+		    (c >= '0' && c <= '9') || c == '_' || c == '-')
+			continue;
+		return 0;
+	}
+	for (i = len; (size_t)i < cap; i++) {
+		if (bytes[i] != 0)
+			return 0;
+	}
+	return 1;
+}
+
+static inline int proto_gm_zeros(const uint8_t *bytes, size_t cap)
+{
+	size_t i;
+
+	if (bytes == NULL)
+		return 0;
+	for (i = 0; i < cap; i++) {
+		if (bytes[i] != 0)
+			return 0;
+	}
+	return 1;
+}
+
+/* 1 when the record is a slots, unload, or load command. */
+static inline int proto_gm_admin_ok(const struct proto_gm_admin *row)
+{
+	int selector_empty;
+
+	if (row == NULL || row->reserved != 0)
+		return 0;
+	if (!proto_gm_name_ok(row->worker, row->worker_len, sizeof row->worker))
+		return 0;
+	selector_empty = row->selector_len == 0 &&
+			 proto_gm_zeros(row->selector, sizeof row->selector);
+	if (row->op == (uint16_t)PROTO_GM_SLOTS)
+		return row->slot == 0 && row->caste_id == 0 && selector_empty;
+	if (row->op == (uint16_t)PROTO_GM_UNLOAD)
+		return row->slot <= 7u && row->caste_id == 0 && selector_empty;
+	if (row->op == (uint16_t)PROTO_GM_LOAD)
+		return row->slot <= 7u && row->caste_id >= 1 &&
+		       proto_gm_name_ok(row->selector, row->selector_len,
+					sizeof row->selector);
+	return 0;
+}
 
 #endif
