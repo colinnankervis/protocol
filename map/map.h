@@ -170,10 +170,11 @@ typedef struct proto_map_cell {
  * This record does not carry quantity or inventory.
  */
 /* agent_mark 0 means this object has no vitals. health, thirst,
- * hunger, and actor_id are then 0. agent_mark 1 means the body
- * carries PROTO_COMP_VITALS and PROTO_COMP_IDENTITY. A vital may
- * be 0 while the mark is 1. actor_id is the login actor, or 0
- * when the mark is 0.
+ * hunger, actor_id, and caste_id are then 0. agent_mark 1 means
+ * the body carries PROTO_COMP_VITALS and PROTO_COMP_IDENTITY. A
+ * vital may be 0 while the mark is 1. actor_id is the login
+ * account for a player and the unit actor id for a caste unit.
+ * caste_id is caste.id, or 0 when the body is not a caste unit.
  */
 typedef struct proto_map_object {
 	uint64_t object_id;
@@ -185,7 +186,7 @@ typedef struct proto_map_object {
 	uint8_t health;
 	uint8_t thirst;
 	uint8_t hunger;
-	uint32_t tag_pad;
+	uint32_t caste_id;
 	uint64_t actor_id;
 } proto_map_object;
 
@@ -207,6 +208,7 @@ _Static_assert(sizeof(struct proto_map_cell) == 16u, "map cell");
 _Static_assert(PROTO_MAP_CELL_V1_SIZE == 12u, "version-1 cell");
 _Static_assert(sizeof(struct proto_map_object) == 40u, "map object");
 _Static_assert(offsetof(struct proto_map_object, agent_mark) == 24u, "agent mark");
+_Static_assert(offsetof(struct proto_map_object, caste_id) == 28u, "object caste");
 _Static_assert(offsetof(struct proto_map_object, actor_id) == 32u, "object actor");
 _Static_assert(sizeof(struct proto_object_chunk) == 24u, "object chunk");
 _Static_assert(offsetof(struct proto_map_cell, flags) == 12u, "cell flags");
@@ -285,10 +287,11 @@ typedef struct proto_obj5_chunk {
  *   to the login account. Kind remains the designation.
  * VITALS (8): uint8 health, thirst, hunger, reserved. size 4.
  *   Present only on a living agent body, together with IDENTITY.
- * IDENTITY (9): kind, singleton, caste_len, pad, family_id,
- *   actor_id, caste[32]. size 56. The pad keeps family_id aligned.
- *   kind is proto_identity_kind. Absent on deer, halls, items,
- *   terrain, and a corpse.
+ * IDENTITY (9): kind, singleton, caste_len, caste_id, family_id,
+ *   actor_id, caste[32]. size 56. caste_id is caste.id, or 0.
+ *   family_id stays 0. OBJ5 stores this record. kind is
+ *   proto_identity_kind. A unit is PROTO_IDENTITY_AGENT. Absent
+ *   on deer, halls, items, terrain, and a corpse.
  */
 #define PROTO_MAP5_NAME_MAX 32u
 
@@ -321,14 +324,15 @@ typedef struct proto_comp_identity {
 	uint8_t kind;
 	uint8_t singleton;
 	uint16_t caste_len;
-	uint32_t pad;
-	uint64_t family_id;
+	uint32_t caste_id; /* caste.id, or 0. Not family_id. */
+	uint64_t family_id; /* stays 0. OBJ5 stores this 56-byte record. */
 	uint64_t actor_id;
 	char caste[32];
 } proto_comp_identity;
 
 _Static_assert(sizeof(struct proto_comp_vitals) == 4u, "vitals");
 _Static_assert(sizeof(struct proto_comp_identity) == 56u, "identity");
+_Static_assert(offsetof(struct proto_comp_identity, caste_id) == 4u, "identity caste");
 _Static_assert(offsetof(struct proto_comp_identity, family_id) == 8u, "identity family");
 
 #define PROTO_OBJ5_ENTITY_BYTES 12u
@@ -364,7 +368,8 @@ typedef struct proto_comp_hdr {
  *
  * The affordance block is a derived cache, not world state. It
  * is not written to the MAP5 or OBJ5 file. actor_id is the
- * account. A target with entity_id 0 is the cell (x, y).
+ * player account or the unit actor id (PROTO_UNIT_ACTOR_BASE
+ * plus the object id). A target with entity_id 0 is the cell (x, y).
  * Harvest sets entity_id and that entity's cell. Deposit sets
  * entity_id to the carried item and x, y to the hall cell.
  * Range for those two is Chebyshev distance at most 1.

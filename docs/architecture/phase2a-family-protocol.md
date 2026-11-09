@@ -4,7 +4,7 @@ Protocol and communication side. Companion to agent `phase2b-worker-demux.md` an
 
 An agent owns a key. A caste is one loaded script of that agent. How many castes is the designer's choice of how many times to run `load`. There is no `many` column and no one-caste enforcement. A row in `caste` is not a body. `harvest-2` is the second stored ordinal of that script for that agent. Unit birth and death are ECS events on that caste's system frame. They are not rows in MySQL.
 
-Frame widths are still TBD. Do not invent them in an implementation pass. This cut does not send `caste.id` after `LGN1`.
+Registration is `PROTO_VIEW_CASTE` (type 15, 8 bytes) after HELLO. Birth and death are `PROTO_VIEW_ROSTER` (type 16, 24 bytes). `caste.id` is not inside `LGN1`.
 
 ## Login
 
@@ -14,11 +14,11 @@ Frame widths are still TBD. Do not invent them in an implementation pass. This c
 
 `PROTO_LOGIN_AGENT_FAMILY` is deleted. A type 3 frame is refused.
 
-`LGN1` stays 32 key bytes. This cut does not send `caste.id` after `LGN1`. Frame widths stay TBD.
+`LGN1` stays 32 key bytes. `caste.id` is the type 15 frame after HELLO.
 
 ## No body at login
 
-A type 2 login does not `ENTER`. The session account is not a unit `actor_id`. `spawn_location` on the agent row does not place a body. The roster starts empty until `spawnunit`. Nothing in this cut spawns a body. Player login still `ENTER`s. Script login does not `ENTER` and does not write `proto_comp_identity.family_id`.
+A type 2 login does not `ENTER`. The session account is not a unit `actor_id`. `spawn_location` on the agent row does not place a body. The roster starts empty until a type 16 birth. Player login still `ENTER`s. Script login does not `ENTER`. `proto_comp_identity.family_id` stays 0. `caste_id` on that record is `caste.id`.
 
 ## Open roster
 
@@ -33,7 +33,10 @@ The agenthost picks the slot. The command names the key and the script.
 ```
 slots <worker>
 load <key> <script>
+load <key> <script> <ordinal>
+load <key> <script> new
 unload <key> <caste_type>-<ordinal>
+drop <key> <caste_type>-<ordinal>
 ```
 
 `loadagent`, `loadfamily`, `unloadagent`, and `unloadfamily` are not commands.
@@ -48,9 +51,9 @@ load testagent2 explorer
 
 The second `harvest` is `harvest-2`. `<script>` is `scripts/<script>.lisp`. The host fills the lowest empty `(worker, slot)` in `worker_slot`. `workers` is 1..16 and `slots` is 1..8. Eight slots is per worker process. One host holds 128 castes. The 129th load is status 4 `grid-full`. A full grid inserts nothing and opens no socket. The reply names the placement, the routing id, and the display name, for example `worker1 slot 0 harvest-2 id 40`.
 
-`unload` addresses that key and that display name. The split is the last `-` whose suffix is a decimal integer >= 1 with no leading zero. `slots` prints the grid, empty rows included. `proto_gm_admin` stays 108 bytes. `kind` is 0. The running client parses `slots <worker>`, `load`, and `unload`.
+`unload` addresses that key and that display name and keeps the caste row. `drop` deletes it. A bare `load` reattaches the only unplaced row of that script, or inserts when none is unplaced. `load ... <ordinal>` reattaches that unplaced display. `load ... new` always inserts. The split is the last `-` whose suffix is a decimal integer >= 1 with no leading zero. `slots` prints the grid, empty rows included. `proto_gm_admin` stays 108 bytes. `kind` is 0.
 
-`spawnunit` is not this channel. It is not built. It takes `caste.id`. See `agent-spawn.md`.
+`spawnunit <caste_id> <x> <y>` is not this channel. It is action 20 on the game-master view socket. It takes `caste.id`. See `agent-spawn.md`.
 
 ## Routing
 
@@ -66,4 +69,4 @@ A unit `actor_id` is assigned by the simulation and is 1:1 with that entity. It 
 - One TCP connection per loaded script. The host chooses the slot. A second socket of the same key is accepted.
 - Login does not create a body. Every ready connection stays open to births.
 - The host owns `caste` and `worker_slot`. Unit rosters are not stored there.
-- Frame widths stay TBD. This cut does not send `caste.id` after `LGN1`.
+- Type 15 is 8 bytes and type 16 is 24 bytes. `caste.id` is not inside `LGN1`. Unload keeps the caste row. `drop` deletes it.

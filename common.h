@@ -30,6 +30,12 @@
 _Static_assert(PROTO_AGENT_ACTOR_BASE > 0, "agent actor base");
 _Static_assert(PROTO_AGENT_ACTOR_BASE < (1ull << 32), "agent actor base below player object base");
 
+/* Unit actor id. object id is added to this base. The sum sits at
+ * and above 1<<33, past agent accounts [1<<31, 1<<32) and past
+ * player object ids [1<<32, 1<<33). It is not a login. */
+#define PROTO_UNIT_ACTOR_BASE (1ull << 33)
+_Static_assert(PROTO_UNIT_ACTOR_BASE > (1ull << 32), "unit actor above player objects");
+
 /* Who can hold a token. The password stays in the historian. */
 enum proto_account_kind {
 	PROTO_ACCOUNT_DBA = 1,

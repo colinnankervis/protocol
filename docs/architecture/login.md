@@ -28,10 +28,12 @@ rule is in `phase2a-family-protocol.md`.
 
 Type 2 admits one live connection per loaded caste of that agent
 key. A second socket is accepted. Sockets of one key share the
-account. `caste.id` is the routing id. This cut does not send it
-after this frame, and it is not inside the frame. The worker slot
-is not that id. A type 2 success does not `ENTER`. The bytes of
-this frame do not.
+account. `caste.id` is the routing id. It is not inside this
+frame. After HELLO the worker sends one `PROTO_VIEW_CASTE` frame
+(type 15, 8 bytes: `uint32 caste_id`, `uint32 reserved` = 0).
+`caste_id` 0 is a memory load. Any other value is `caste.id` in
+`1..INT32_MAX`. The worker slot is not that id. A type 2 success
+does not `ENTER`. The bytes of this frame do not.
 
 `LGN1` is not `CTL1` and not `VEW1`. A control message cannot parse
 as a login. A login cannot parse as a view frame.
@@ -53,8 +55,8 @@ not check expiry and it does not re-read membership. A second
 socket of that key is accepted. The roster starts empty. There is
 no `family` table and no `family_actor`. A bad key closes the
 socket. There is no error body and no error record. The roster is
-not on this frame. Frame widths stay TBD. This cut does not send
-`caste.id` after `LGN1`. Nothing in this cut spawns a body.
+not on this frame. Login does not spawn a body. `caste.id` is the
+type 15 frame after HELLO, not a field of `LGN1`.
 
 Success
 -------
@@ -98,7 +100,11 @@ client does not send it.
 The client learns its account id from that record. After either
 login the daemon continues with the ordinary view frames:
 snapshot, actions, command, heartbeat, and say. A script login
-does not `ENTER` and does not write `proto_comp_identity.family_id`.
+does not `ENTER`. Identity `family_id` stays 0. A unit's kind is
+`PROTO_IDENTITY_AGENT`. Its `caste_id` is the identity field at
+offset 4, and the same value is on the published object at offset
+28. The unit `actor_id` is `PROTO_UNIT_ACTOR_BASE` plus the object
+id, not the HELLO account.
 
 The hash
 --------

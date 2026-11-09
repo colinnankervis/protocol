@@ -56,8 +56,37 @@ enum proto_view_type {
 	PROTO_VIEW_REQUEST_FULL = 11, /* nbytes 0; asks for a full snapshot */
 	PROTO_VIEW_CAPABILITY = 12, /* nbytes is the s-expression; no proto_action */
 	PROTO_VIEW_GM = 13, /* game master -> comm; proto_gm_admin */
-	PROTO_VIEW_GM_REPLY = 14 /* comm -> that client; proto_gm_reply */
+	PROTO_VIEW_GM_REPLY = 14, /* comm -> that client; proto_gm_reply */
+	PROTO_VIEW_CASTE = 15, /* worker -> comm after HELLO; proto_view_caste */
+	PROTO_VIEW_ROSTER = 16 /* comm -> worker; proto_view_roster */
 };
+
+/* One registration. caste_id 0 is a memory load and is not a spawn
+ * target. Any other value is caste.id in 1..INT32_MAX. reserved is 0.
+ */
+#define PROTO_ROSTER_BIRTH 1u
+#define PROTO_ROSTER_DEATH 2u
+
+typedef struct proto_view_caste {
+	uint32_t caste_id;
+	uint32_t reserved;
+} proto_view_caste;
+
+/* Birth or death of one unit on this socket. The caste id is the
+ * socket, not a field here. op is PROTO_ROSTER_BIRTH or
+ * PROTO_ROSTER_DEATH. reserved is 0.
+ */
+typedef struct proto_view_roster {
+	uint32_t op;
+	uint32_t reserved;
+	uint64_t actor_id;
+	uint64_t object_id;
+} proto_view_roster;
+
+_Static_assert(sizeof(struct proto_view_caste) == 8u, "caste register");
+_Static_assert(sizeof(struct proto_view_roster) == 24u, "roster frame");
+_Static_assert(offsetof(struct proto_view_roster, actor_id) == 8u, "roster actor");
+_Static_assert(offsetof(struct proto_view_roster, object_id) == 16u, "roster object");
 
 /* One capability-request s-expression. nbytes on the frame is the
  * length. 0 and anything above this max are a bad length. Printable
@@ -470,13 +499,17 @@ _Static_assert(offsetof(struct proto_view_result, result_code) ==
  * it is not queued for sim.
  * kind is 0. Kind 2 or 3 is refused and gets no reply.
  * reserved1 is 0.
- * ordinal is >= 1 on unload and 0 otherwise.
- * Unload names the key and the caste type. Load names the key and the script.
+ * Unload and drop name the key and the caste type, ordinal >= 1.
+ * Load with ordinal 0 names the key and the script.
+ * Load with ordinal >= 1 reattaches that display of the script.
+ * Load-new always inserts. Drop deletes the caste row.
  */
 enum proto_gm_op {
 	PROTO_GM_SLOTS = 1,
 	PROTO_GM_UNLOAD = 2,
-	PROTO_GM_LOAD = 3
+	PROTO_GM_LOAD = 3,
+	PROTO_GM_DROP = 4,
+	PROTO_GM_LOAD_NEW = 5
 };
 
 typedef struct proto_gm_admin {
@@ -568,12 +601,19 @@ static inline int proto_gm_admin_ok(const struct proto_gm_admin *row)
 		       script_empty &&
 		       proto_gm_name_ok(row->worker, row->worker_len,
 					sizeof row->worker);
-	if (row->op == (uint16_t)PROTO_GM_UNLOAD && row->kind == 0)
+	if ((row->op == (uint16_t)PROTO_GM_UNLOAD ||
+	     row->op == (uint16_t)PROTO_GM_DROP) &&
+	    row->kind == 0)
 		return row->ordinal >= 1u && worker_empty &&
 		       proto_gm_name_ok(row->key, row->key_len, sizeof row->key) &&
 		       proto_gm_name_ok(row->script, row->script_len,
 					sizeof row->script);
 	if (row->op == (uint16_t)PROTO_GM_LOAD && row->kind == 0)
+		return worker_empty &&
+		       proto_gm_name_ok(row->key, row->key_len, sizeof row->key) &&
+		       proto_gm_name_ok(row->script, row->script_len,
+					sizeof row->script);
+	if (row->op == (uint16_t)PROTO_GM_LOAD_NEW && row->kind == 0)
 		return row->ordinal == 0 && worker_empty &&
 		       proto_gm_name_ok(row->key, row->key_len, sizeof row->key) &&
 		       proto_gm_name_ok(row->script, row->script_len,

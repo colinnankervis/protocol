@@ -94,6 +94,10 @@
  * not this slot and not an ACTIONS id. The client never sends it.
  */
 #define PROTO_ACTION_CAPABILITY 19u
+/* Game master. caste.id in target_id. Cell in x, y. reserved1 is
+ * the owner agent account. Not CREATE, and not a host command.
+ */
+#define PROTO_ACTION_SPAWNUNIT 20u
 
 /* Counted prefix of resume_token. A client command is 1..this. */
 #define PROTO_RESUME_TOKEN_MAX 64u
