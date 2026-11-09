@@ -23,7 +23,16 @@ daemon matches `active_player`. Type `PROTO_LOGIN_AGENT` (2) is an
 agent key. It matches that game's `agent` table. Type
 `PROTO_LOGIN_AGENT_FAMILY` (3) is a family key. It matches that
 game's `family` table. The frame is otherwise the same. The type
-is how the daemon chooses the table.
+is how the daemon chooses the table. It is also the
+concurrent-login rule, decided in `phase2a-family-protocol.md`.
+
+Type 2 admits one live connection for that agent key. A second
+login of the key is refused. That is how a script that exists
+once in the game logs in. Type 3 admits many live connections
+for that family key, one per loaded script. `caste_id` selects
+among them. The daemon still closes a second login of the same
+family. That refusal stays for type 2 and is the behavior type 3
+replaces. The bytes of this frame do not change for that rule.
 
 `LGN1` is not `CTL1` and not `VEW1`. A control message cannot parse
 as a login. A login cannot parse as a view frame.
