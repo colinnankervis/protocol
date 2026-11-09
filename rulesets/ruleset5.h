@@ -39,11 +39,14 @@
 
 #include "rulesets/ruleset_contract.h"
 
-/* Designations this ruleset publishes. Deer, meat, hall, and player. */
+/* Designations this ruleset publishes. Deer, meat, hall, player, and
+ * the first caste-unit body. 12 is an unnamed hide in fixtures.
+ */
 #define RULESET5_KIND_DEER 10u
 #define RULESET5_KIND_MEAT 11u
 #define RULESET5_KIND_HALL 20u
 #define RULESET5_KIND_PLAYER 30u
+#define RULESET5_KIND_UNIT 40u
 
 const struct sim_ruleset *sim_ruleset5_export(void);
 
