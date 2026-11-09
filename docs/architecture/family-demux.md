@@ -12,7 +12,7 @@ The host places the slot and allocates `caste.id`. Communication routes an inbou
 
 ## Roster
 
-The roster is the unit `actor_id`s of that caste. Login does not fill it and does not `ENTER`. `spawnunit` and unit death do. Zero is valid. The cap is `none`, `single`, or `multi`.
+The roster is the unit `actor_id`s of that caste. Login does not fill it and does not `ENTER`. `spawnunit` and unit death do. Zero is valid. Every ready connection stays open to births.
 
 ## Where the bytes are still open
 

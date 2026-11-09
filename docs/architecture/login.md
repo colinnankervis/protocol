@@ -55,11 +55,11 @@ not check expiry and it does not re-read membership. A bad key
 closes the socket. There is no error body and no error record.
 
 A family login finds the hash in that game's `family` table. It
-does not check expiry and it does not re-read membership. The
-daemon also loads that family's `family_actor` roster. A roster
-longer than the communication cap closes the socket the same way
-a bad key does. The roster is not a second login and it is not
-on this frame.
+does not check expiry and it does not re-read membership. A second
+login of that family is accepted. The roster starts empty. The
+daemon does not load `family_actor`. A bad key closes the socket.
+There is no error body and no error record. The roster is not on
+this frame. System-frame widths stay TBD.
 
 Success
 -------
