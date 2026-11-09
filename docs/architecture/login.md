@@ -27,12 +27,13 @@ is how the daemon chooses the table. It is also the
 concurrent-login rule, decided in `phase2a-family-protocol.md`.
 
 Type 2 admits one live connection for that agent key. A second
-login of the key is refused. That is how a script that exists
-once in the game logs in. Type 3 admits many live connections
-for that family key, one per loaded script. `caste_id` selects
-among them. The daemon still closes a second login of the same
-family. That refusal stays for type 2 and is the behavior type 3
-replaces. The bytes of this frame do not change for that rule.
+login of the key is refused. Type 3 admits one live connection
+per loaded caste of that family key. `caste.id` selects among
+them and is presented after this frame, not inside it. A type 2
+or type 3 success does not `ENTER`. The daemon still closes a
+second family login and still `ENTER`s both. Those two behaviors
+change with `phase2a-family-protocol.md`. The bytes of this
+frame do not.
 
 `LGN1` is not `CTL1` and not `VEW1`. A control message cannot parse
 as a login. A login cannot parse as a view frame.

@@ -1,66 +1,74 @@
-# Phase 2a: Login axis and per-slot routing
+# Phase 2a: Caste load and unit frames
 
-Protocol / communication side. Companion to agent `phase2b-worker-demux.md` and the simulation/communication notes.
+Protocol and communication side. Companion to agent `phase2b-worker-demux.md` and simulation `agent-spawn.md`.
 
-Login and control are different axes. The login type says how many connections may authenticate with one key. The control frames say what one of those connections carries. A login type does not decide whether the script has a body.
+A caste is a species: one loaded genome, one army, one connection. A row in `caste` is not a soldier. `soldier-12` is the twelfth army of that script in that family. Unit birth and death are ECS events on that army's system frame. They are not rows in MySQL.
+
+Frame widths are still TBD. Do not invent them in an implementation pass.
 
 ## Login
 
-`PROTO_LOGIN_KEY` (1) is a player. It authenticates through gameweb and it expires. One account has one live socket. Players are outside this cut.
+`PROTO_LOGIN_KEY` (1) is a player. It expires. One account has one live socket. Players stay on the existing `ENTER` path.
 
-`PROTO_LOGIN_AGENT` (2) is an agent key read from the filesystem. It does not expire. One connection may authenticate with that key at a time, wherever the worker sits, so that script exists once in the game. A second login of the same agent key is refused. Two agent keys aimed at the same file are two unique agents. That is the wrong tool for running one script twice. Use type 2 only for a script that is unique in the game.
+`PROTO_LOGIN_AGENT` (2) is an agent key from the filesystem. It does not expire. One connection in the game may hold that key. A second login of the same key is refused. Two agent keys aimed at one file are two agents.
 
-`PROTO_LOGIN_AGENT_FAMILY` (3) is a family key read from the filesystem. It does not expire. Many connections may authenticate with that key at the same time. Each connection is one loaded caste. Use type 3 to load the same script more than once, and for an over-mind: each family has one, so an over-mind is not a game-wide type 2 key. Connections that present the same family key are related. `family_membership` names that relation. It does not pick which connection receives a body.
+`PROTO_LOGIN_AGENT_FAMILY` (3) is a family key from the filesystem. It does not expire. Many connections may hold that key at once, one per loaded caste. `family_membership` names the family. It does not select the connection.
 
-The communication daemon today closes a second login of the same family (`disconnect_second_login`), the same way it closes a second agent login. Type 2 keeps that refusal. Type 3 replaces it. That replacement is not implemented.
+`LGN1` stays 32 key bytes for every type. The caste's routing id is presented on the view connection after the key matches and before that socket may receive a unit event. A second registration of an id this family already holds closes the new socket. The agenthost allocated that id, so this is a backstop.
 
-## Control
+The running daemon still closes a second login of the same family. Type 3 replaces that refusal. Type 2 keeps it.
 
-Every slot, of either login type, has one system frame and zero or more entity frames.
+## No body at login
 
-The system frame is the script's own channel. Spawn, death, desires, and inspection travel on it. It exists while the roster is empty. Entity frames are the bodies that script currently controls. `actor_id` is 1:1 with a body and selects the entity frame on that connection. A frame with no `actor_id` is the system frame. It is not a signal that the connection is a one-body agent.
+A type 2 or type 3 login does not `ENTER`. The session account is not a unit `actor_id`. `spawn_location` on the agent or family row does not place a body. The connection has a system frame and a roster of zero until `spawnunit`. Player login still `ENTER`s.
 
-Three roster sizes are the same shape:
+## Roster cap
 
-- An over-mind never has an ECS body. Its roster stays 0. It logs in with its family's type 3 key, one over-mind per family. The system frame carries desires pushed by a player, and the player inspecting the over-mind's thoughts.
-- A leader, such as a king, has a roster of 0 or 1. The body may be absent, spawned, destroyed, or replaced by promoting another unit. The script stays loaded across that.
-- Many units, such as a few princes or many soldiers, have a roster of 0 to N. The system frame carries spawn, death, and desires from a leader or the over-mind. Each live `actor_id` has an entity frame. Those units share the slot's one TCP connection. That bundling is why a soldier does not open its own connection. Hundreds of per-soldier connections is the case this avoids.
+Every loaded script has a system frame and a cap on entity frames. The cap is the last token of the load command.
 
-## Connections
+- `none` is a cap of zero. `spawnunit` creates nothing. An over-mind is a script loaded with `none`. The name is not special. A second load of that script is another caste.
+- `single` is a cap of one. Zero is legal. A king or an explorer uses this.
+- `multi` is a cap of N. Zero is legal. An army uses this. The units share that one TCP connection.
 
-There is one `agentworker` process. There is no separate family worker. The worker opens one TCP connection per slot. The compiled slot limit is 8, so one worker opens at most 8 connections. That count is acceptable. The limit that matters is units on one connection, not connections on one process. A family may span workers. Each of those connections logged in with the family key.
+The cap is not "how many castes of this species the family may have." A later rule may refuse a second over-mind. This cut does not.
 
-## Routing a birth
+## Commands
 
-A birth carries `caste_id` and `caste_type`. `caste_id` is unique within the family and selects the connection. `caste_type` names the underlying script. Two soldier scripts in two slots are two armies: the same `caste_type`, different `caste_id`s. `caste_type` alone cannot pick the connection.
-
-When a script starts under a family key it presents the `caste_id` from the GM load. That integer is the instantiation of the script. Communication routes later births and deaths for that `caste_id` to that connection. The roster of the connection is the set of `actor_id`s that share its `caste_id`. Login does not create those rows. Spawn and death do. An empty roster is valid. A `caste_id` with no live connection is an error back to the simulation, not a new connection.
-
-`caste_id` is unique among live connections of one family. Communication refuses the second connection that presents a `caste_id` the family already holds. The first connection stays up. The same `caste_id` on a different family key is a different caste. A type 2 key has one connection. Its `caste_id` is that slot's lane and does not have to be unique against other agent keys.
-
-## Family load
-
-A family load uses the same five tokens as the phase-1 command:
+The agenthost picks the slot. The command names the key, the script, and the cap.
 
 ```
-load <worker> <slot> <caste_type> <caste_id>
+loadagent  <key> <script> <none|single|multi>
+loadfamily <family> <script> <none|single|multi>
+unloadagent <key>
+unloadfamily <caste_type>-<ordinal>
+slots <worker>
 ```
 
-Example: `load worker1 0 soldier 1`
+Examples:
 
-`caste_type` is the script, and the genome. The file is `scripts/soldier.lisp`. `caste_id` 1 is this load of that script. The display name of the instantiated caste is `<caste_type>-<caste_id>`, here `soldier-1`. The third token is not the family key file. Which family key that slot presents is still open. The line does not carry it. Phase 1 still treats the third token as a selector that names both `scripts/<selector>.lisp` and `<selector>.key`, and it still forces type 2.
+```
+loadagent  testagent1  harvest  multi
+loadagent  testagent2  explorer single
+loadfamily testfamily1 soldier  multi
+loadfamily testfamily1 overmind none
+```
 
-## Frame layouts
+`loadagent` is login type 2. `loadfamily` is login type 3. `<script>` is `scripts/<script>.lisp`. The host fills the lowest empty `(worker, slot)` in `worker_slot`. A full grid inserts nothing and opens no socket. The reply names the placement, the routing id, and the display name, for example `worker1 slot 0 soldier-12 id 40`.
 
-Widths and versioning are TBD. The frames that need a layout are the system frame and the entity frames: snapshot, delta, command, result, reject, capability-request, spawn, and death, including where `caste_id` and `caste_type` sit on a birth. Do not invent those bytes in an implementation pass. A missing `actor_id` stays legal, because it is the system frame.
+`unloadagent` and `unloadfamily` address that handle. `slots` prints the grid, empty rows included. One load operation on the control channel carries the kind, the two names, and the cap. The running client still parses only `load <worker> <slot> <selector> <caste_id>`.
+
+`spawnunit` is not this channel. It is a game-master action into the simulation. See `agent-spawn.md`.
+
+## Routing
+
+`caste.id` is the routing id, unique in the game, never reused. The display ordinal counts armies of one `caste_type` in one family and is also never reused. `soldier-12` is that ordinal, not the primary key, and not a unit. `spawnunit` takes the routing id.
+
+A unit `actor_id` is assigned by the simulation and is 1:1 with that entity. It is not the session account. `:agent-id` is the authenticated agent or family. `:actor-id` is the body, on entity frames only. A frame with no `actor_id` is the system frame.
 
 ## Done
 
-- Type 2 is one live login of that agent key. Type 3 is many live logins of that family key.
-- One TCP connection per slot. The units of that slot share it.
-- Births route by `caste_id`. `caste_type` names the script.
-- A second live connection with the same family key and the same `caste_id` is refused.
-- A family load is `load <worker> <slot> <caste_type> <caste_id>`. The display name is `<caste_type>-<caste_id>`.
-- Each connection has a system frame and 0..N entity frames.
-- An over-mind is type 3, one per family, roster 0. A leader is 0..1. Many units are 0..N.
-- A script that is unique in the whole game is type 2. Two agent keys on one file are two agents.
+- Type 2 is one live login of that key. Type 3 is many live logins of that family key.
+- One TCP connection per loaded script. The host chooses the slot.
+- Login does not create a body. The cap is `none`, `single`, or `multi`.
+- The host owns `caste` and `worker_slot`. Unit rosters are not stored there.
+- Widths of the system frame, the entity frames, and the post-login caste-id registration remain TBD.
