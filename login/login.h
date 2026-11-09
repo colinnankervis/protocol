@@ -7,9 +7,9 @@
  *
  * Type 1 is a player key. The communication daemon matches
  * active_player. Type 2 is an agent key. It matches that game's
- * agent table and skips expiry. Type 3 is a family key. It matches
- * that game's family table and skips expiry. The payload is the
- * same 32 raw key bytes either way.
+ * agent table and skips expiry. One key may hold many connections,
+ * one per loaded caste. The payload is the same 32 raw key bytes
+ * either way.
  * A bad key, an expired player row, or a failed membership re-read
  * closes the socket. There is no error record in this header.
  *
@@ -26,8 +26,7 @@
 
 enum proto_login_type {
 	PROTO_LOGIN_KEY = 1,
-	PROTO_LOGIN_AGENT = 2,
-	PROTO_LOGIN_AGENT_FAMILY = 3
+	PROTO_LOGIN_AGENT = 2
 };
 
 /* 32 raw key bytes. Nothing else follows them. */
@@ -39,7 +38,6 @@ _Static_assert(PROTO_TOKEN_BYTES == 32u, "login payload is 32 bytes");
 _Static_assert(sizeof(struct proto_login_key) == 32, "login payload is 32 bytes");
 _Static_assert(PROTO_LOGIN_KEY == 1, "login type is 1");
 _Static_assert(PROTO_LOGIN_AGENT == 2, "agent login type is 2");
-_Static_assert(PROTO_LOGIN_AGENT_FAMILY == 3, "family login type is 3");
 _Static_assert(PROTO_LOGIN_MAGIC != PROTO_FOURCC('C', 'T', 'L', '1'), "distinct from CTL1");
 _Static_assert(PROTO_LOGIN_MAGIC != PROTO_FOURCC('V', 'E', 'W', '1'), "distinct from VEW1");
 
