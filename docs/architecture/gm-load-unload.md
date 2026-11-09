@@ -1,21 +1,28 @@
-# GM load / unload / slots admin command
+# GM load / unload / slots
 
-Post-Phase-1 GM commands that inspect, load, or unload a singleton script in an agentworker slot. Companion to agent `docs/architecture/gm-load-unload.md`.
+Companion to agent `docs/architecture/gm-load-unload.md` and `phase2a-family-protocol.md`.
 
 ## Command shapes
 
-- `slots <worker>` — query. Reply is one line per slot: slot, selector, `caste_id`, ready/not-ready.
-- `load <worker> <slot> <selector> <caste_id>`
-- `unload <worker> <slot>`
+- `slots <worker>` — one line per grid row, empty rows included.
+- `loadagent <key> <script> <none|single|multi>`
+- `loadfamily <family> <script> <none|single|multi>`
+- `unloadagent <key>`
+- `unloadfamily <caste_type>-<ordinal>`
 
-A small admin frame (or reuse of an existing GM frame) carries the fields. Communication routes it to the agenthost. The agenthost answers the query directly or translates load/unload into `PLANE_OP_LOAD` / `PLANE_OP_CLEAR`. No new world action ids are required. Simulation is not on this path.
+The host chooses the slot. One load operation carries the kind, the key name, the script name, and the cap. The reply text carries placement, routing id, and display name.
+
+`spawnunit <caste_id> <x> <y>` is a game-master world action. It is not this admin frame and it is not `PROTO_ACTION_CREATE`.
 
 ## Status
 
-Load and unload replies carry the same status codes Phase 1 already defines. The slots reply is plain text. The client displays either to the GM.
+Load and unload replies use the Phase 1 status codes plus text that names a refused key, a full grid, or a bad cap. The slots reply is plain text.
 
-## Out of scope
+## Running bytes
 
-- Entity creation or destruction.
-- Family demux or `actor_id` routing.
+`proto_gm_admin` is 76 bytes with one name beside the worker and a `caste_id` the GM types. The running client parses `load <worker> <slot> <selector> <caste_id>`. The decided command needs the kind, two names, and the cap, and the host assigns the id and the slot. Widths of that change are part of the cut. Do not invent a second layout beside the one the cut specifies.
+
+## Out of scope for this frame
+
+- Creating or destroying a unit. That is `spawnunit` and unit death in `agent-spawn.md`.
 - Message service.
