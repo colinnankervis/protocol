@@ -28,8 +28,8 @@ enum proto_control_opcode {
 	PROTO_CONTROL_DELETE = 5,
 	PROTO_CONTROL_CREATE_AGENT = 6,
 	PROTO_CONTROL_DELETE_AGENT = 7,
-	PROTO_CONTROL_CREATE_FAMILY = 8,
-	PROTO_CONTROL_DELETE_FAMILY = 9,
+	/* 8 and 9 were create-family and delete-family. They stay unused
+	 * so start, stop, and restart keep 10, 11, and 12. */
 	PROTO_CONTROL_START_AGENT = 10,
 	PROTO_CONTROL_STOP_AGENT = 11,
 	PROTO_CONTROL_RESTART_AGENT = 12
@@ -38,13 +38,12 @@ enum proto_control_opcode {
 /* catalog_id is the core.catalog row PHP just wrote.
  * CREATE carries the four names. Start, stop, restart, and delete
  * send those lengths as 0 and the master reads the names from that
- * row. Create-agent, delete-agent, create-family, delete-family,
- * start-agent, stop-agent, and restart-agent put the supervising
- * master's host id in host_id. Create-agent and delete-agent put
- * the agent name in config_name and send the other name lengths
- * as 0. Create-family and delete-family put the family name in
- * config_name the same way. Start-agent, stop-agent, and
- * restart-agent send the name lengths as 0.
+ * row. Create-agent, delete-agent, start-agent, stop-agent, and
+ * restart-agent put the supervising master's host id in host_id.
+ * Create-agent and delete-agent put the agent name in config_name
+ * and send the other name lengths as 0. Start-agent, stop-agent,
+ * and restart-agent send the name lengths as 0. Wire values 8 and 9
+ * are refused.
  * key is the shared secret, compared in full. It is not a
  * proto_token and it has no account id.
  * actor_user_id is the core.users id of the person who asked.

@@ -468,9 +468,10 @@ _Static_assert(offsetof(struct proto_view_result, result_code) ==
  * authority. Bytes past each length are 0. Names are a letter,
  * then letters, digits, '_', or '-'. This is not an action and
  * it is not queued for sim.
- * kind is 0 on slots, 2 for an agent, 3 for a family.
+ * kind is 0. Kind 2 or 3 is refused and gets no reply.
  * reserved1 is 0.
- * ordinal is >= 1 on unloadfamily and 0 otherwise.
+ * ordinal is >= 1 on unload and 0 otherwise.
+ * Unload names the key and the caste type. Load names the key and the script.
  */
 enum proto_gm_op {
 	PROTO_GM_SLOTS = 1,
@@ -567,15 +568,12 @@ static inline int proto_gm_admin_ok(const struct proto_gm_admin *row)
 		       script_empty &&
 		       proto_gm_name_ok(row->worker, row->worker_len,
 					sizeof row->worker);
-	if (row->op == (uint16_t)PROTO_GM_UNLOAD && row->kind == 2)
-		return row->ordinal == 0 && worker_empty && script_empty &&
-		       proto_gm_name_ok(row->key, row->key_len, sizeof row->key);
-	if (row->op == (uint16_t)PROTO_GM_UNLOAD && row->kind == 3)
-		return row->ordinal >= 1u && worker_empty && key_empty &&
+	if (row->op == (uint16_t)PROTO_GM_UNLOAD && row->kind == 0)
+		return row->ordinal >= 1u && worker_empty &&
+		       proto_gm_name_ok(row->key, row->key_len, sizeof row->key) &&
 		       proto_gm_name_ok(row->script, row->script_len,
 					sizeof row->script);
-	if (row->op == (uint16_t)PROTO_GM_LOAD &&
-	    (row->kind == 2 || row->kind == 3))
+	if (row->op == (uint16_t)PROTO_GM_LOAD && row->kind == 0)
 		return row->ordinal == 0 && worker_empty &&
 		       proto_gm_name_ok(row->key, row->key_len, sizeof row->key) &&
 		       proto_gm_name_ok(row->script, row->script_len,

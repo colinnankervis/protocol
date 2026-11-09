@@ -2,25 +2,23 @@
 
 Protocol and communication side. Companion to agent `phase2b-worker-demux.md` and simulation `agent-spawn.md`.
 
-A caste is a species: one loaded genome, one army, one connection. A row in `caste` is not a soldier. `soldier-12` is the twelfth army of that script in that family. Unit birth and death are ECS events on that army's system frame. They are not rows in MySQL.
+An agent owns a key. A caste is one loaded script of that agent. How many castes is the designer's choice of how many times to run `load`. There is no `many` column and no one-caste enforcement. A row in `caste` is not a body. `harvest-2` is the second stored ordinal of that script for that agent. Unit birth and death are ECS events on that caste's system frame. They are not rows in MySQL.
 
-Frame widths are still TBD. Do not invent them in an implementation pass.
+Frame widths are still TBD. Do not invent them in an implementation pass. This cut does not send `caste.id` after `LGN1`.
 
 ## Login
 
-`PROTO_LOGIN_KEY` (1) is a player. It expires. One account has one live socket. Players stay on the existing `ENTER` path.
+`PROTO_LOGIN_KEY` (1) is a player. It expires. One account has one live socket. Players stay on the existing `ENTER` path. Players stay a separate login.
 
-`PROTO_LOGIN_AGENT` (2) is an agent key from the filesystem. It does not expire. One connection in the game may hold that key. A second login of the same key is refused. Two agent keys aimed at one file are two agents.
+`PROTO_LOGIN_AGENT` (2) is the only script login. It matches that game's `agent` table. It does not expire. One key may hold many connections, one per loaded caste. A second socket is accepted. Sockets of one key share the account `PROTO_AGENT_ACTOR_BASE` plus `agent.id`. `close_account` still shuts only the first matching `user_id`.
 
-`PROTO_LOGIN_AGENT_FAMILY` (3) is a family key from the filesystem. It does not expire. Many connections may hold that key at once, one per loaded caste. `family_membership` names the family. It does not select the connection.
+`PROTO_LOGIN_AGENT_FAMILY` is deleted. A type 3 frame is refused.
 
-`LGN1` stays 32 key bytes for every type. The caste's routing id is presented on the view connection after the key matches and before that socket may receive a unit event. A second registration of an id this family already holds closes the new socket. The agenthost allocated that id, so this is a backstop.
-
-The running daemon accepts a second type-3 login of the same family. Type 2 still refuses a second login of that key.
+`LGN1` stays 32 key bytes. This cut does not send `caste.id` after `LGN1`. Frame widths stay TBD.
 
 ## No body at login
 
-A type 2 or type 3 login does not `ENTER`. The session account is not a unit `actor_id`. `spawn_location` on the agent or family row does not place a body. The connection has a system frame and a roster of zero until `spawnunit`. Player login still `ENTER`s.
+A type 2 login does not `ENTER`. The session account is not a unit `actor_id`. `spawn_location` on the agent row does not place a body. The roster starts empty until `spawnunit`. Nothing in this cut spawns a body. Player login still `ENTER`s. Script login does not `ENTER` and does not write `proto_comp_identity.family_id`.
 
 ## Open roster
 
@@ -33,38 +31,39 @@ A later rule may refuse a second over-mind. This cut does not.
 The agenthost picks the slot. The command names the key and the script.
 
 ```
-loadagent  <key> <script>
-loadfamily <family> <script>
-unloadagent <key>
-unloadfamily <caste_type>-<ordinal>
 slots <worker>
+load <key> <script>
+unload <key> <caste_type>-<ordinal>
 ```
+
+`loadagent`, `loadfamily`, `unloadagent`, and `unloadfamily` are not commands.
 
 Examples:
 
 ```
-loadagent  testagent1  harvest
-loadagent  testagent2  explorer
-loadfamily testfamily1 soldier
-loadfamily testfamily1 overmind
+load testagent1 harvest
+load testagent1 harvest
+load testagent2 explorer
 ```
 
-`loadagent` is login type 2. `loadfamily` is login type 3. `<script>` is `scripts/<script>.lisp`. The host fills the lowest empty `(worker, slot)` in `worker_slot`. A full grid inserts nothing and opens no socket. The reply names the placement, the routing id, and the display name, for example `worker1 slot 0 soldier-12 id 40`.
+The second `harvest` is `harvest-2`. `<script>` is `scripts/<script>.lisp`. The host fills the lowest empty `(worker, slot)` in `worker_slot`. `workers` is 1..16 and `slots` is 1..8. Eight slots is per worker process. One host holds 128 castes. The 129th load is status 4 `grid-full`. A full grid inserts nothing and opens no socket. The reply names the placement, the routing id, and the display name, for example `worker1 slot 0 harvest-2 id 40`.
 
-`unloadagent` and `unloadfamily` address that handle. `slots` prints the grid, empty rows included. One load operation on the control channel carries the kind and the two names. The running client parses `loadagent`, `loadfamily`, `unloadagent`, `unloadfamily`, and `slots <worker>`.
+`unload` addresses that key and that display name. The split is the last `-` whose suffix is a decimal integer >= 1 with no leading zero. `slots` prints the grid, empty rows included. `proto_gm_admin` stays 108 bytes. `kind` is 0. The running client parses `slots <worker>`, `load`, and `unload`.
 
-`spawnunit` is not this channel. It is a game-master action into the simulation. See `agent-spawn.md`.
+`spawnunit` is not this channel. It is not built. It takes `caste.id`. See `agent-spawn.md`.
 
 ## Routing
 
-`caste.id` is the routing id, unique in the game, never reused. The display ordinal counts armies of one `caste_type` in one family and is also never reused. `soldier-12` is that ordinal, not the primary key, and not a unit. `spawnunit` takes the routing id.
+`caste.id` is the only routing id. The worker slot is a reusable grid cell and is not that id. `agent.id` and `caste.id` can numerically collide. That collision does not select a socket. `spawnunit` takes `caste.id`.
 
-A unit `actor_id` is assigned by the simulation and is 1:1 with that entity. It is not the session account. `:agent-id` is the authenticated agent or family. `:actor-id` is the body, on entity frames only. A frame with no `actor_id` is the system frame.
+The display ordinal is one more than the maximum ordinal still stored for that agent and `caste_type`. `harvest-2` is that ordinal, not the primary key, and not a unit.
+
+A unit `actor_id` is assigned by the simulation and is 1:1 with that entity. It is not the session account. `:agent-id` is the authenticated agent account. `:actor-id` is the body, on entity frames only. A frame with no `actor_id` is the system frame.
 
 ## Done
 
-- Type 2 is one live login of that key. Type 3 is many live logins of that family key.
-- One TCP connection per loaded script. The host chooses the slot.
+- Script login is only type 2. A type 3 frame is refused.
+- One TCP connection per loaded script. The host chooses the slot. A second socket of the same key is accepted.
 - Login does not create a body. Every ready connection stays open to births.
 - The host owns `caste` and `worker_slot`. Unit rosters are not stored there.
-- Widths of the system frame, the entity frames, and the post-login caste-id registration remain TBD.
+- Frame widths stay TBD. This cut does not send `caste.id` after `LGN1`.

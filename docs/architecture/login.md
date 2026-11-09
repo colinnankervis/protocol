@@ -19,21 +19,19 @@ One `proto_frame` (`common.h`) with magic `PROTO_LOGIN_MAGIC`
 key bytes and nothing else. The record is `login/login.h`.
 
 Type `PROTO_LOGIN_KEY` (1) is a player key. The communication
-daemon matches `active_player`. Type `PROTO_LOGIN_AGENT` (2) is an
-agent key. It matches that game's `agent` table. Type
-`PROTO_LOGIN_AGENT_FAMILY` (3) is a family key. It matches that
-game's `family` table. The frame is otherwise the same. The type
-is how the daemon chooses the table. It is also the
-concurrent-login rule, decided in `phase2a-family-protocol.md`.
+daemon matches `active_player`. Players stay a separate login.
+Type `PROTO_LOGIN_AGENT` (2) is the only script login. It matches
+that game's `agent` table. `PROTO_LOGIN_AGENT_FAMILY` is deleted.
+A type 3 frame is refused. The frame is otherwise the same. The
+type is how the daemon chooses the table. The concurrent-login
+rule is in `phase2a-family-protocol.md`.
 
-Type 2 admits one live connection for that agent key. A second
-login of the key is refused. Type 3 admits one live connection
-per loaded caste of that family key. `caste.id` selects among
-them and is presented after this frame, not inside it. A type 2
-or type 3 success does not `ENTER`. The daemon still closes a
-second family login and still `ENTER`s both. Those two behaviors
-change with `phase2a-family-protocol.md`. The bytes of this
-frame do not.
+Type 2 admits one live connection per loaded caste of that agent
+key. A second socket is accepted. Sockets of one key share the
+account. `caste.id` is the routing id. This cut does not send it
+after this frame, and it is not inside the frame. The worker slot
+is not that id. A type 2 success does not `ENTER`. The bytes of
+this frame do not.
 
 `LGN1` is not `CTL1` and not `VEW1`. A control message cannot parse
 as a login. A login cannot parse as a view frame.
@@ -50,16 +48,13 @@ found. A role in the message is not authority. There is no role in
 the message. A bad key, an expired row, or a failed membership
 re-read closes the socket.
 
-An agent login finds the hash in that game's `agent` table. It does
-not check expiry and it does not re-read membership. A bad key
-closes the socket. There is no error body and no error record.
-
-A family login finds the hash in that game's `family` table. It
-does not check expiry and it does not re-read membership. A second
-login of that family is accepted. The roster starts empty. The
-daemon does not load `family_actor`. A bad key closes the socket.
-There is no error body and no error record. The roster is not on
-this frame. System-frame widths stay TBD.
+A script login finds the hash in that game's `agent` table. It does
+not check expiry and it does not re-read membership. A second
+socket of that key is accepted. The roster starts empty. There is
+no `family` table and no `family_actor`. A bad key closes the
+socket. There is no error body and no error record. The roster is
+not on this frame. Frame widths stay TBD. This cut does not send
+`caste.id` after `LGN1`. Nothing in this cut spawns a body.
 
 Success
 -------
@@ -81,18 +76,14 @@ value is the expiry at login. A later heartbeat does not send
 another HELLO. A non-expiring player row, or a player row with no
 expiry, closes the socket.
 
-For an agent, `token.account_id` is `PROTO_AGENT_ACTOR_BASE` plus
-the `agent.id` on the matched row. `token.kind` is
-`PROTO_ACCOUNT_AGENT`. `token.expires_unix` is 0. The agent row
-has no expiry column. An id of 0, or an id at or above
-`PROTO_AGENT_ACTOR_BASE`, closes the socket so the shifted id
-stays below the player-object base.
-
-For a family, `token.account_id` is `PROTO_FAMILY_ACTOR_BASE` plus
-the `family.id` on the matched row. That base is `1<<30`, below
-the agent band. `token.kind` is `PROTO_ACCOUNT_FAMILY`.
-`token.expires_unix` is 0. An id of 0, or an id that would reach
-`PROTO_AGENT_ACTOR_BASE`, closes the socket.
+For a script login, `token.account_id` is `PROTO_AGENT_ACTOR_BASE`
+plus the `agent.id` on the matched row. Every script socket of
+that key uses that account. `token.kind` is `PROTO_ACCOUNT_AGENT`.
+`PROTO_ACCOUNT_FAMILY` is deleted. Nothing issues `1<<30` plus an
+id. `token.expires_unix` is 0. The agent row has no expiry column.
+An id of 0, or an id at or above `PROTO_AGENT_ACTOR_BASE`, closes
+the socket so the shifted id stays below the player-object base.
+`close_account` still shuts only the first matching `user_id`.
 
 `token.reserved0` and `token.reserved1` are zero. `game_id` is the
 catalog id of the port the daemon already owns. `name_len` is
@@ -100,13 +91,14 @@ catalog id of the port the daemon already owns. `name_len` is
 zero. `name_reserved` and `name_tail` are zero. The record is 104
 bytes. A player name comes from `player_profile.display_name`.
 An agent name comes from `agent_profile.agent_name`, or from
-`agent.agent_name` when that profile row is missing. A family
-name is `family.family_name`. An empty profile name is `name_len`
-0. The name is not a role and the client does not send it.
+`agent.agent_name` when that profile row is missing. An empty
+profile name is `name_len` 0. The name is not a role and the
+client does not send it.
 
 The client learns its account id from that record. After either
 login the daemon continues with the ordinary view frames:
-snapshot, actions, command, heartbeat, and say.
+snapshot, actions, command, heartbeat, and say. A script login
+does not `ENTER` and does not write `proto_comp_identity.family_id`.
 
 The hash
 --------
