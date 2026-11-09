@@ -16,29 +16,25 @@ Frame widths are still TBD. Do not invent them in an implementation pass.
 
 `LGN1` stays 32 key bytes for every type. The caste's routing id is presented on the view connection after the key matches and before that socket may receive a unit event. A second registration of an id this family already holds closes the new socket. The agenthost allocated that id, so this is a backstop.
 
-The running daemon still closes a second login of the same family. Type 3 replaces that refusal. Type 2 keeps it.
+The running daemon accepts a second type-3 login of the same family. Type 2 still refuses a second login of that key.
 
 ## No body at login
 
 A type 2 or type 3 login does not `ENTER`. The session account is not a unit `actor_id`. `spawn_location` on the agent or family row does not place a body. The connection has a system frame and a roster of zero until `spawnunit`. Player login still `ENTER`s.
 
-## Roster cap
+## Open roster
 
-Every loaded script has a system frame and a cap on entity frames. The cap is the last token of the load command.
+Every loaded script has a system frame. The roster starts empty. Entity frames appear when a later birth delivers an `actor_id`. A ready connection stays open to births. A script that should not own a body is never the target of `spawnunit`. An over-mind is that kind of script. The name is not special. A second load of that script is another caste.
 
-- `none` is a cap of zero. `spawnunit` creates nothing. An over-mind is a script loaded with `none`. The name is not special. A second load of that script is another caste.
-- `single` is a cap of one. Zero is legal. A king or an explorer uses this.
-- `multi` is a cap of N. Zero is legal. An army uses this. The units share that one TCP connection.
-
-The cap is not "how many castes of this species the family may have." A later rule may refuse a second over-mind. This cut does not.
+A later rule may refuse a second over-mind. This cut does not.
 
 ## Commands
 
-The agenthost picks the slot. The command names the key, the script, and the cap.
+The agenthost picks the slot. The command names the key and the script.
 
 ```
-loadagent  <key> <script> <none|single|multi>
-loadfamily <family> <script> <none|single|multi>
+loadagent  <key> <script>
+loadfamily <family> <script>
 unloadagent <key>
 unloadfamily <caste_type>-<ordinal>
 slots <worker>
@@ -47,15 +43,15 @@ slots <worker>
 Examples:
 
 ```
-loadagent  testagent1  harvest  multi
-loadagent  testagent2  explorer single
-loadfamily testfamily1 soldier  multi
-loadfamily testfamily1 overmind none
+loadagent  testagent1  harvest
+loadagent  testagent2  explorer
+loadfamily testfamily1 soldier
+loadfamily testfamily1 overmind
 ```
 
 `loadagent` is login type 2. `loadfamily` is login type 3. `<script>` is `scripts/<script>.lisp`. The host fills the lowest empty `(worker, slot)` in `worker_slot`. A full grid inserts nothing and opens no socket. The reply names the placement, the routing id, and the display name, for example `worker1 slot 0 soldier-12 id 40`.
 
-`unloadagent` and `unloadfamily` address that handle. `slots` prints the grid, empty rows included. One load operation on the control channel carries the kind, the two names, and the cap. The running client still parses only `load <worker> <slot> <selector> <caste_id>`.
+`unloadagent` and `unloadfamily` address that handle. `slots` prints the grid, empty rows included. One load operation on the control channel carries the kind and the two names. The running client parses `loadagent`, `loadfamily`, `unloadagent`, `unloadfamily`, and `slots <worker>`.
 
 `spawnunit` is not this channel. It is a game-master action into the simulation. See `agent-spawn.md`.
 
@@ -69,6 +65,6 @@ A unit `actor_id` is assigned by the simulation and is 1:1 with that entity. It 
 
 - Type 2 is one live login of that key. Type 3 is many live logins of that family key.
 - One TCP connection per loaded script. The host chooses the slot.
-- Login does not create a body. The cap is `none`, `single`, or `multi`.
+- Login does not create a body. Every ready connection stays open to births.
 - The host owns `caste` and `worker_slot`. Unit rosters are not stored there.
 - Widths of the system frame, the entity frames, and the post-login caste-id registration remain TBD.

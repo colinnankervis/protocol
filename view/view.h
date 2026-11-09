@@ -464,10 +464,13 @@ _Static_assert(offsetof(struct proto_view_result, result_code) ==
 
 /* Game-master slots / load / unload. Comm forwards the record to
  * agenthost and returns proto_gm_reply on the same client socket.
- * Lengths are the authority. Bytes past each length are 0.
- * worker and selector are a letter, then letters, digits, '_', or
- * '-'. slot is 0..7. caste_id is 1..2147483647 on load and 0
- * otherwise. This is not an action and it is not queued for sim.
+ * The host places the worker and the slot. Lengths are the
+ * authority. Bytes past each length are 0. Names are a letter,
+ * then letters, digits, '_', or '-'. This is not an action and
+ * it is not queued for sim.
+ * kind is 0 on slots, 2 for an agent, 3 for a family.
+ * reserved1 is 0.
+ * ordinal is >= 1 on unloadfamily and 0 otherwise.
  */
 enum proto_gm_op {
 	PROTO_GM_SLOTS = 1,
@@ -477,13 +480,16 @@ enum proto_gm_op {
 
 typedef struct proto_gm_admin {
 	uint16_t op;
-	uint16_t slot;
-	int32_t caste_id;
+	uint8_t kind;
+	uint8_t reserved1;
 	uint8_t worker_len;
-	uint8_t selector_len;
-	uint16_t reserved;
+	uint8_t key_len;
+	uint8_t script_len;
+	uint8_t reserved0;
+	uint32_t ordinal;
 	uint8_t worker[32];
-	uint8_t selector[32];
+	uint8_t key[32];
+	uint8_t script[32];
 } proto_gm_admin;
 
 #define PROTO_GM_TEXT_MAX 512u
@@ -496,10 +502,11 @@ typedef struct proto_gm_reply {
 	uint8_t text[PROTO_GM_TEXT_MAX];
 } proto_gm_reply;
 
-_Static_assert(sizeof(struct proto_gm_admin) == 76u, "gm admin");
-_Static_assert(offsetof(struct proto_gm_admin, caste_id) == 4u, "gm caste");
+_Static_assert(sizeof(struct proto_gm_admin) == 108u, "gm admin");
+_Static_assert(offsetof(struct proto_gm_admin, ordinal) == 8u, "gm ordinal");
 _Static_assert(offsetof(struct proto_gm_admin, worker) == 12u, "gm worker");
-_Static_assert(offsetof(struct proto_gm_admin, selector) == 44u, "gm selector");
+_Static_assert(offsetof(struct proto_gm_admin, key) == 44u, "gm key");
+_Static_assert(offsetof(struct proto_gm_admin, script) == 76u, "gm script");
 _Static_assert(sizeof(struct proto_gm_reply) == 520u, "gm reply");
 _Static_assert(offsetof(struct proto_gm_reply, text) == 8u, "gm text");
 
@@ -543,22 +550,36 @@ static inline int proto_gm_zeros(const uint8_t *bytes, size_t cap)
 /* 1 when the record is a slots, unload, or load command. */
 static inline int proto_gm_admin_ok(const struct proto_gm_admin *row)
 {
-	int selector_empty;
+	int worker_empty;
+	int key_empty;
+	int script_empty;
 
-	if (row == NULL || row->reserved != 0)
+	if (row == NULL || row->reserved0 != 0 || row->reserved1 != 0)
 		return 0;
-	if (!proto_gm_name_ok(row->worker, row->worker_len, sizeof row->worker))
-		return 0;
-	selector_empty = row->selector_len == 0 &&
-			 proto_gm_zeros(row->selector, sizeof row->selector);
+	worker_empty = row->worker_len == 0 &&
+		       proto_gm_zeros(row->worker, sizeof row->worker);
+	key_empty = row->key_len == 0 &&
+		    proto_gm_zeros(row->key, sizeof row->key);
+	script_empty = row->script_len == 0 &&
+		       proto_gm_zeros(row->script, sizeof row->script);
 	if (row->op == (uint16_t)PROTO_GM_SLOTS)
-		return row->slot == 0 && row->caste_id == 0 && selector_empty;
-	if (row->op == (uint16_t)PROTO_GM_UNLOAD)
-		return row->slot <= 7u && row->caste_id == 0 && selector_empty;
-	if (row->op == (uint16_t)PROTO_GM_LOAD)
-		return row->slot <= 7u && row->caste_id >= 1 &&
-		       proto_gm_name_ok(row->selector, row->selector_len,
-					sizeof row->selector);
+		return row->kind == 0 && row->ordinal == 0 && key_empty &&
+		       script_empty &&
+		       proto_gm_name_ok(row->worker, row->worker_len,
+					sizeof row->worker);
+	if (row->op == (uint16_t)PROTO_GM_UNLOAD && row->kind == 2)
+		return row->ordinal == 0 && worker_empty && script_empty &&
+		       proto_gm_name_ok(row->key, row->key_len, sizeof row->key);
+	if (row->op == (uint16_t)PROTO_GM_UNLOAD && row->kind == 3)
+		return row->ordinal >= 1u && worker_empty && key_empty &&
+		       proto_gm_name_ok(row->script, row->script_len,
+					sizeof row->script);
+	if (row->op == (uint16_t)PROTO_GM_LOAD &&
+	    (row->kind == 2 || row->kind == 3))
+		return row->ordinal == 0 && worker_empty &&
+		       proto_gm_name_ok(row->key, row->key_len, sizeof row->key) &&
+		       proto_gm_name_ok(row->script, row->script_len,
+					sizeof row->script);
 	return 0;
 }
 
