@@ -14,17 +14,18 @@
  * DEPOSIT when exactly one hall is in that range and a carried
  * item would be accepted. A game master, marked at ENTER from
  * the login kind and not stored in the file, is also offered
- * KICK, DESTROY, CREATE, and MODIFY_TERRAIN. PICKUP and DROP are
- * offered to every player who has a ground item or a carried
- * item in range. PAUSE and UNPAUSE are offered when the pause
- * switch allows that player. The cache header sets
+ * KICK, DESTROY, SCAN, CREATE, and MODIFY_TERRAIN. PICKUP and
+ * DROP are offered to every player who has a ground item or a
+ * carried item in range. PAUSE and UNPAUSE are offered when the
+ * pause switch allows that player. The cache header sets
  * PROTO_MAP_PAUSE_GM while that switch is game master. That bit
  * is not stored. A paused tick offers unpause and still offers
- * KICK, DESTROY, CREATE, and MODIFY_TERRAIN to a game master.
- * While simulation_trace is on it also offers TRACE_MODE and
- * TRACE_TARGET. It withholds the other player commands. Those
- * four edits and the two trace commands still apply while the
- * tick is paused. The trace commands do not change the map.
+ * KICK, DESTROY, SCAN, CREATE, and MODIFY_TERRAIN to a game
+ * master. While simulation_trace is on it also offers TRACE_MODE
+ * and TRACE_TARGET. It withholds the other player commands.
+ * Those edits and the two trace commands still apply while the
+ * tick is paused. SCAN and the trace commands do not change the
+ * map. The readout is ruleset5_take_scan.
  * The snapshot ruleset_id is 5. A ruleset5 snapshot appends that
  * account's cargo section after the affordance sets.
  * set_persist bit 0 is the game.conf flush switch. Bits 1 and 2
@@ -38,6 +39,7 @@
 #define PROTOCOL_RULESET5_H
 
 #include "rulesets/ruleset_contract.h"
+#include "view/view.h"
 
 /* Designations this ruleset publishes. Deer, meat, hall, player, and
  * the first caste-unit body. 12 is an unnamed hide in fixtures.
@@ -62,5 +64,11 @@ void ruleset5_note_enter(const struct proto_enter *enter);
  */
 void ruleset5_apply_capability(void *state, const struct proto_action *slot,
 			       const uint8_t *bytes, uint32_t nbytes);
+
+/* Copies the readout from the latest SCAN apply and clears it.
+ * A refused scan has nbytes 0 and that command's seq. A null
+ * pointer leaves the buffer alone.
+ */
+void ruleset5_take_scan(struct proto_scan_text *out);
 
 #endif
