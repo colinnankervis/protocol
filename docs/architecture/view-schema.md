@@ -25,6 +25,14 @@ A socket message is a `proto_frame` (`common.h`) with magic `PROTO_VIEW_MAGIC` (
 - `PROTO_VIEW_HEARTBEAT` 7
 - `PROTO_VIEW_RESULT` 8
 - `PROTO_VIEW_SAY` 9
+- `PROTO_VIEW_DELTA` 10
+- `PROTO_VIEW_REQUEST_FULL` 11
+- `PROTO_VIEW_CAPABILITY` 12
+- `PROTO_VIEW_GM` 13
+- `PROTO_VIEW_GM_REPLY` 14
+- `PROTO_VIEW_CASTE` 15
+- `PROTO_VIEW_ROSTER` 16
+- `PROTO_VIEW_TEXT` 17
 
 `proto_view_hello` is 104 bytes. `token` is 56. `game_id` is at offset 56. `name_len` is at 64, `name` is 32 bytes at 68, and `name_tail` is at 100. `name_len` is 0..32. Bytes past it are zero. The fill is `login.md`.
 
@@ -33,6 +41,8 @@ A socket message is a `proto_frame` (`common.h`) with magic `PROTO_VIEW_MAGIC` (
 `proto_view_flags`
 
 - `PROTO_VIEW_MORE` `1u << 0` — another snapshot follows
+- `PROTO_VIEW_PAUSED` `1u << 1` — the ruleset5 tick is paused
+- `PROTO_VIEW_PAUSE_GM` `1u << 2` — the pause switch is the game master
 
 `proto_view_reject`
 
@@ -41,6 +51,10 @@ A socket message is a `proto_frame` (`common.h`) with magic `PROTO_VIEW_MAGIC` (
 - `PROTO_VIEW_REJECT_FLOOD` 3
 - `PROTO_VIEW_REJECT_BAD_FIELD` 4
 - `PROTO_VIEW_REJECT_QUEUE_FULL` 5
+- `PROTO_VIEW_REJECT_STALE` 6
+- `PROTO_VIEW_REJECT_EXPIRED` 7
+- `PROTO_VIEW_REJECT_BAD_SCHEMA` 8
+- `PROTO_VIEW_REJECT_UNKNOWN` 9
 
 `proto_result_code` is the gameplay outcome on `PROTO_VIEW_RESULT`. `REJECT` stays an admission failure before the slot is applied.
 
@@ -73,7 +87,9 @@ Named in `view/view.h`. Layout is that header.
 
 `PROTO_VIEW_HEARTBEAT` is type 7. `nbytes` is 0. There is no payload and no timestamp in the frame. The client may send it after the view HELLO. Comm treats a well-formed frame as activity. It does not queue the frame, answer it, or list it in ACTIONS. A malformed frame, including a non-zero `nbytes`, is refused like any other bad frame. How long comm waits before it drops an idle socket is the communication daemon's limit. It is not a field in this header.
 
-`proto_action` is defined in `queue/queue.h`: `seq`, `actor_id`, `action_id`, `reserved0`, `reserved1`, `x`, `y`, `target_id`. Not redefined here. A command `action_id` must be one of the ids from the latest ACTIONS message. Which ids are legal for an observer is the ruleset's `legal_actions` (`ruleset.md`). W is 5, A is 6, S is 7, and D is 8: up, left, down, and right. ruleset5 advertises one of those ids only when the published affordance set has a destination cell for it. HARVEST is 9 and DEPOSIT is 10. Harvest is advertised when the published set has that entity within Chebyshev distance 1 and the action would succeed. Deposit's `target_id` is the carried item. `x` and `y` on that command are 0. The hall is the single hall in range. KICK is 11, DESTROY is 12, CREATE is 13, MODIFY_TERRAIN is 14, PICKUP is 15, and DROP is 16. PAUSE is 1 and UNPAUSE is 2. `x`, `y`, and `target_id` on those commands are 0. A paused snapshot sets `PROTO_VIEW_PAUSED` in `flags`. `PROTO_VIEW_PAUSE_GM` means the pause switch is gm. KICK and DESTROY put the cell in `x` and `y`. A player result puts that account in `target_id`. CREATE's `target_id` is designation 10 or 20. MODIFY_TERRAIN's `target_id` is terrain 1 through 5. PICKUP's `target_id` is the ground item. DROP's `target_id` is the carried item, and the cell must be empty. A ruleset5 move that is not in the published set returns `PROTO_RESULT_NOT_AFFORDED`. A listed cell that is missing or has terrain 1 or 5 returns `PROTO_RESULT_REJECTED`. ENTER is 3 and LEAVE is 4. Those two are written by the communication daemon and are not ACTIONS ids. With flush off, ruleset5 destroys the player on LEAVE. With flush objects or flush on, it keeps the entity. The per-session queue that holds the action is `proto_control_region.session[i].queue` in the control memfd (`control-region.md`). The cap is `PROTO_CONTROL_REGION_SESSION_CAP`. Applying the slot is the ruleset's `apply`.
+`proto_action` is defined in `queue/queue.h`: `seq`, `actor_id`, `action_id`, `reserved0`, `reserved1`, `x`, `y`, `target_id`. Not redefined here. A command `action_id` must be one of the ids from the latest ACTIONS message. Which ids are legal for an observer is the ruleset's `legal_actions` (`ruleset.md`). W is 5, A is 6, S is 7, and D is 8: up, left, down, and right. ruleset5 advertises one of those ids only when the published affordance set has a destination cell for it. HARVEST is 9 and DEPOSIT is 10. Harvest is advertised when the published set has that entity within Chebyshev distance 1 and the action would succeed. Deposit's `target_id` is the carried item. `x` and `y` on that command are 0. The hall is the single hall in range. KICK is 11, DESTROY is 12, CREATE is 13, MODIFY_TERRAIN is 14, PICKUP is 15, and DROP is 16. PAUSE is 1 and UNPAUSE is 2. `x`, `y`, and `target_id` on those commands are 0. A paused snapshot sets `PROTO_VIEW_PAUSED` in `flags`. `PROTO_VIEW_PAUSE_GM` means the pause switch is gm. KICK and DESTROY put the cell in `x` and `y`. A player result puts that account in `target_id`. CREATE's `target_id` is designation 10 or 20. MODIFY_TERRAIN's `target_id` is terrain 1 through 5. PICKUP's `target_id` is the ground item. DROP's `target_id` is the carried item, and the cell must be empty. A ruleset5 move that is not in the published set returns `PROTO_RESULT_NOT_AFFORDED`. A listed cell that is missing or has terrain 1 or 5 returns `PROTO_RESULT_REJECTED`. ENTER is 3 and LEAVE is 4. Those two are written by the communication daemon and are not ACTIONS ids. TRACE_MODE is 17 and TRACE_TARGET is 18. A game master is offered them while `simulation_trace` is on. Mode `target_id` is 0 off, 1 unfiltered, or 2 on for one entity. Target `target_id` is a nonzero actor or entity id. `x` and `y` are 0. Neither command edits the map. CAPABILITY is 19, a marker. The s-expression lives in the session annex, and it is not an ACTIONS id. SPAWNUNIT is 20. `target_id` is `caste.id`, the cell is `x` and `y`, and `reserved1` is the owner agent account. SCAN is 21. The cell is `x` and `y`, `target_id` is 0, and the readout is `PROTO_VIEW_TEXT`.
+
+`PROTO_VIEW_CASTE` is 8 bytes: `caste_id` and reserved 0. The worker sends it after HELLO. `PROTO_VIEW_ROSTER` is 24 bytes: `op`, reserved 0, `actor_id`, `object_id`. Op 1 is birth and op 2 is death. `PROTO_VIEW_CAPABILITY` on a caste socket is a 16-byte CAP1 header plus the s-expression. On a player socket the payload is the s-expression alone. `nbytes` counts the bytes on the wire. `PROTO_CAPABILITY_MAX` bounds the s-expression. `PROTO_VIEW_GM` is `proto_gm_admin` (108 bytes) and `PROTO_VIEW_GM_REPLY` is `proto_gm_reply` (520 bytes). `PROTO_VIEW_TEXT` is the game-master scan readout. `PROTO_VIEW_DELTA` is the delta path in `deltas.md`. `PROTO_VIEW_REQUEST_FULL` has `nbytes` 0. With flush off, ruleset5 destroys the player on LEAVE. With flush objects or flush on, it keeps the entity. The per-session queue that holds the action is `proto_control_region.session[i].queue` in the control memfd (`control-region.md`). The cap is `PROTO_CONTROL_REGION_SESSION_CAP`. Applying the slot is the ruleset's `apply`.
 
 ## Absent from the header
 

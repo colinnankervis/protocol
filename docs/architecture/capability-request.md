@@ -7,11 +7,21 @@ The human client stays on the binary command path.
 
 ## Framing
 
-New type `PROTO_VIEW_CAPABILITY`. Payload is a length-prefixed
-s-expression. No eval. Bytes are printable ASCII plus whitespace.
+`PROTO_VIEW_CAPABILITY` carries the s-expression. No eval. The
+s-expression bytes are printable ASCII plus whitespace.
 
-The binary `proto_action` path is unchanged and remains the path the
-client and GM tools use.
+On a player socket the payload is the s-expression. On a caste
+socket the payload is a 16-byte CAP1 header (`magic`, `reserved` 0,
+`actor_id`) followed by the s-expression, and `nbytes` counts both.
+`PROTO_CAPABILITY_MAX` (1024) bounds the s-expression, not the
+header. Communication strips the header and stores the
+s-expression in the session annex. A caste payload that is not
+CAP1, or whose header actor is missing or not admitted, is
+rejected.
+
+The binary `proto_action` path remains the path the client and
+GM tools use for play commands other than a caste capability.
+`spawnunit` is action 20 on that path.
 
 ## Packet
 
@@ -48,8 +58,10 @@ Arguments beyond a target id are not interpreted.
 
 ## Coexistence
 
-The agent sends only the s-expression. It does not also send a binary
-command. The client continues to send binary commands.
+The agent sends the capability and does not also send a binary
+command for that step. On a caste socket the body is the CAP1
+actor. The harvest s-expression repeats that id in `:agent-id`.
+The client continues to send binary commands.
 
 ## Done
 
