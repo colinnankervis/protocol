@@ -25,7 +25,7 @@ See docs/architecture/map6.md.
 ## Do not invent
 
 - Do not build the message-host or team machinery in this cut.
-- Do not change family demux beyond ensuring actor_id can appear as a publisher tag.
+- Do not change caste demux beyond ensuring `actor_id` can appear as a publisher tag. Family fields in STR, MAP, and OBJ stay until the MAP6 pass removes them.
 - Do not treat client-side files as authoritative.
 
 ## Deliverables

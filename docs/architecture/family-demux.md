@@ -8,12 +8,12 @@ A frame with no `actor_id` is the system frame of that connection. Every script 
 
 Script login is only `PROTO_LOGIN_AGENT` (2). `PROTO_LOGIN_AGENT_FAMILY` is deleted. A type 3 frame is refused. One agent key may hold many connections, one per loaded caste. A second socket is accepted. `caste.id` is the only routing id. `caste_type` names the script and does not select the socket. The worker slot is a reusable grid cell and is not that id. `agent.id` and `caste.id` can numerically collide. That collision does not select a socket.
 
-The host places the slot and allocates `caste.id`. This cut does not send `caste.id` after `LGN1`. Communication routes an inbound unit command to the connection whose roster contains that `actor_id`. Frame widths stay TBD.
+The host places the slot and allocates `caste.id`. After HELLO the worker sends `PROTO_VIEW_CASTE` (type 15, 8 bytes). `caste.id` is not inside `LGN1`. Communication routes a caste capability by that registration. The CAP1 header actor must be on the connection's roster.
 
 ## Roster
 
-The roster is the unit `actor_id`s of that caste. Login does not fill it and does not `ENTER`. `spawnunit` and unit death do. `spawnunit` is not built. It takes `caste.id`. Zero is valid. Every ready connection stays open to births. Nothing in this cut spawns a body.
+The roster is the unit `actor_id`s of that caste. Login does not fill it and does not `ENTER`. `spawnunit` and unit death do. `spawnunit` is action 20 and takes `caste.id`. Zero bodies is valid. Every ready connection stays open to births. Login does not spawn a body.
 
-## Where the bytes are still open
+## Widths
 
-Widths and versioning of the system frame and the entity frames are TBD in `phase2a-family-protocol.md`. This note does not invent them. This cut does not send `caste.id` after `LGN1`.
+Type 15 is 8 bytes. Type 16 is 24 bytes: op, reserved 0, `actor_id`, `object_id`. Birth is op 1 and death is op 2. A caste capability is a 16-byte CAP1 header plus the s-expression. `PROTO_CAPABILITY_MAX` bounds the s-expression, not the header. The session annex stores the s-expression alone.

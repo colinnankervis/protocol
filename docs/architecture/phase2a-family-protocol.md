@@ -45,11 +45,11 @@ Examples:
 
 ```
 load testagent1 harvest
-load testagent1 harvest
+load testagent1 harvest new
 load testagent2 explorer
 ```
 
-The second `harvest` is `harvest-2`. `<script>` is `scripts/<script>.lisp`. The host fills the lowest empty `(worker, slot)` in `worker_slot`. `workers` is 1..16 and `slots` is 1..8. Eight slots is per worker process. One host holds 128 castes. The 129th load is status 4 `grid-full`. A full grid inserts nothing and opens no socket. The reply names the placement, the routing id, and the display name, for example `worker1 slot 0 harvest-2 id 40`.
+`load ... new` is the next ordinal, for example `harvest-2`, when `harvest-1` is still placed or still unplaced. A second bare `load testagent1 harvest` reattaches `harvest-1` if that row is the only unplaced `harvest`. Two unplaced rows are status 4 `ambiguous`. `<script>` is `scripts/<script>.lisp`, which loads the sibling fasl. The host fills the lowest empty `(worker, slot)` in `worker_slot`. `workers` is 1..16 and `slots` is 1..8. Eight slots is per worker process. One host holds 128 castes. The 129th load is status 4 `grid-full`. A full grid inserts nothing and opens no socket. The reply names the placement, the routing id, and the display name, for example `worker1 slot 0 harvest-2 id 40`.
 
 `unload` addresses that key and that display name and keeps the caste row. `drop` deletes it. A bare `load` reattaches the only unplaced row of that script, or inserts when none is unplaced. `load ... <ordinal>` reattaches that unplaced display. `load ... new` always inserts. The split is the last `-` whose suffix is a decimal integer >= 1 with no leading zero. `slots` prints the grid, empty rows included. `proto_gm_admin` stays 108 bytes. `kind` is 0.
 
@@ -61,7 +61,7 @@ The second `harvest` is `harvest-2`. `<script>` is `scripts/<script>.lisp`. The 
 
 The display ordinal is one more than the maximum ordinal still stored for that agent and `caste_type`. `harvest-2` is that ordinal, not the primary key, and not a unit.
 
-A unit `actor_id` is assigned by the simulation and is 1:1 with that entity. It is not the session account. `:agent-id` is the authenticated agent account. `:actor-id` is the body, on entity frames only. A frame with no `actor_id` is the system frame.
+A unit `actor_id` is assigned by the simulation and is 1:1 with that entity. It is not the session account. On a caste capability the body id is the CAP1 header. The harvest s-expression stores that same id in `:agent-id` and does not send `:actor-id`. Communication does not parse the s-expression. The HELLO account is `PROTO_AGENT_ACTOR_BASE` plus `agent.id`. A frame with no `actor_id` is the system frame.
 
 ## Done
 

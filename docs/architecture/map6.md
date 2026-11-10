@@ -24,6 +24,8 @@ What an observer has seen is stored server-side and is authoritative:
 - `/home/gamed/<gamename>/players/<playername>/<mapname>.str`
 - `/home/gamed/<gamename>/agents/<agentname>/<mapname>.str`
 - `/home/gamed/<gamename>/families/<familyname>/<mapname>.str`
+
+The `families/` path is a leftover name. STR, MAP, and OBJ still store family fields, and ruleset5 writes `family_id` 0. Leave those fields. The MAP6 pass is what removes them. Do not strip them in a ruleset5 edit.
 - `/home/gamed/<gamename>/teams/<teamname>/<mapname>.str` (message-host, later cut)
 
 These start empty/sparse and are filled by the same 9×9s (or deltas) that are sent on the wire. Communication threads merge into the per-observer maps; the message-host merges into team maps.
