@@ -62,10 +62,10 @@
 
 /* PAUSE and UNPAUSE. Offered only when game.conf pause is on or
  * gm. x, y, and target_id are 0. A paused tick publishes unpause
- * and still publishes kick, destroy, create, and modify-terrain
- * for a game master. It withholds the other player commands.
- * ENTER and LEAVE still apply. The old RIGHT and LEFT test ids
- * used these numbers.
+ * and still publishes kick, destroy, scan, create, and
+ * modify-terrain for a game master. It withholds the other player
+ * commands. ENTER and LEAVE still apply. The old RIGHT and LEFT
+ * test ids used these numbers.
  */
 #define PROTO_ACTION_PAUSE 1u
 #define PROTO_ACTION_UNPAUSE 2u
@@ -98,6 +98,10 @@
  * the owner agent account. Not CREATE, and not a host command.
  */
 #define PROTO_ACTION_SPAWNUNIT 20u
+/* Game master. Cell in x, y. target_id is 0. The readout is a
+ * PROTO_VIEW_TEXT frame, not this slot and not the resume token.
+ */
+#define PROTO_ACTION_SCAN 21u
 
 /* Counted prefix of resume_token. A client command is 1..this. */
 #define PROTO_RESUME_TOKEN_MAX 64u

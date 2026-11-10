@@ -58,8 +58,22 @@ enum proto_view_type {
 	PROTO_VIEW_GM = 13, /* game master -> comm; proto_gm_admin */
 	PROTO_VIEW_GM_REPLY = 14, /* comm -> that client; proto_gm_reply */
 	PROTO_VIEW_CASTE = 15, /* worker -> comm after HELLO; proto_view_caste */
-	PROTO_VIEW_ROSTER = 16 /* comm -> worker; proto_view_roster */
+	PROTO_VIEW_ROSTER = 16, /* comm -> worker; proto_view_roster */
+	PROTO_VIEW_TEXT = 17 /* comm -> that game master; proto_scan_text */
 };
+
+/* One cell readout. nbytes is the text length. Bytes past nbytes
+ * are 0. seq is the applied command. The same struct is the
+ * control-region annex. The frame payload is the whole struct.
+ */
+#define PROTO_SCAN_MAX 1024u
+
+typedef struct proto_scan_text {
+	uint64_t seq;
+	uint32_t nbytes;
+	uint32_t reserved;
+	uint8_t bytes[PROTO_SCAN_MAX];
+} proto_scan_text;
 
 /* One registration. caste_id 0 is a memory load and is not a spawn
  * target. Any other value is caste.id in 1..INT32_MAX. reserved is 0.
