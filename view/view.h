@@ -102,12 +102,34 @@ _Static_assert(sizeof(struct proto_view_roster) == 24u, "roster frame");
 _Static_assert(offsetof(struct proto_view_roster, actor_id) == 8u, "roster actor");
 _Static_assert(offsetof(struct proto_view_roster, object_id) == 16u, "roster object");
 
-/* One capability-request s-expression. nbytes on the frame is the
- * length. 0 and anything above this max are a bad length. Printable
- * ASCII is 0x20..0x7E, plus tab, LF, and CR. The bytes live in the
- * control-region annex, not in a proto_action.
+/* One capability-request s-expression. On a player socket, nbytes is
+ * the s-expression length. On a caste socket the payload is
+ * PROTO_CAPABILITY_ACTOR_HEADER bytes followed by that s-expression,
+ * and nbytes counts both. 0 and a length above the max are a bad
+ * length. Printable ASCII is 0x20..0x7E, plus tab, LF, and CR. The
+ * s-expression lives in the control-region annex, not in a
+ * proto_action. The header does not.
  */
 #define PROTO_CAPABILITY_MAX 1024u
+
+/* Caste capability prefix. magic is CAP1, reserved is 0, actor_id is
+ * the admitted body. The bytes after this prefix are the s-expression
+ * proto_capability_bytes_ok already checks. PROTO_CAPABILITY_MAX still
+ * bounds that text, not the header.
+ */
+#define PROTO_CAPABILITY_ACTOR_MAGIC PROTO_FOURCC('C', 'A', 'P', '1')
+#define PROTO_CAPABILITY_ACTOR_HEADER 16u
+
+struct proto_capability_actor_header {
+	uint32_t magic;
+	uint32_t reserved;
+	uint64_t actor_id;
+};
+
+_Static_assert(sizeof(struct proto_capability_actor_header) == PROTO_CAPABILITY_ACTOR_HEADER,
+	       "CAP1 header");
+_Static_assert(offsetof(struct proto_capability_actor_header, actor_id) == 8u,
+	       "CAP1 actor");
 
 /* One spoken line. text_len is 1..PROTO_SAY_MAX. name_len is
  * 1..PROTO_SAY_NAME_MAX. Bytes past each length are 0. The name
