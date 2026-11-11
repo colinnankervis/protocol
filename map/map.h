@@ -592,4 +592,125 @@ _Static_assert(PROTO_OBJ5_MAGIC != PROTO_OBJ_MAGIC, "OBJ5 is not OBJ1");
 _Static_assert(PROTO_OBJ5_MAGIC != PROTO_MAP5_MAGIC, "OBJ5 is not MAP5");
 _Static_assert(PROTO_MAP5_OBJECT_CAP == 256u, "map5 object slots");
 
+/* STR6 store. Section 1 is a MAP6 cells image. Section 2 is an
+ * OBJ6 entity image. The directory matches STR5. Ruleset 5 does
+ * not accept this magic.
+ */
+#define PROTO_STORE6_MAGIC PROTO_FOURCC('S', 'T', 'R', '6')
+#define PROTO_STORE6_VERSION 1u
+#define PROTO_STORE6_CELLS 1u
+#define PROTO_STORE6_ENTITIES 2u
+
+typedef struct proto_store6_hdr {
+	uint32_t magic;
+	uint16_t version;
+	uint16_t section_count;
+	uint32_t flags;
+	uint32_t reserved;
+} proto_store6_hdr;
+
+typedef struct proto_store6_section {
+	uint16_t type;
+	uint16_t reserved0;
+	uint32_t reserved1;
+	uint64_t offset;
+	uint64_t length;
+} proto_store6_section;
+
+#define PROTO_MAP6_MAGIC PROTO_FOURCC('M', 'A', 'P', '6')
+#define PROTO_MAP6_VERSION 1u
+
+/* 40 bytes. world_gen is the world-instance identity. It is set
+ * when the store is loaded and is not changed by a tick.
+ */
+typedef struct proto_map6_chunk {
+	uint32_t magic;
+	uint16_t version;
+	uint16_t reserved0;
+	uint64_t generation;
+	uint64_t world_gen;
+	uint32_t flags;
+	uint32_t cell_count;
+	/* File cells section stores 0. The live cache reuses the
+	 * word as the positioned-object count.
+	 */
+	union {
+		uint32_t object_count;
+		uint32_t objects_reserved;
+	};
+	uint32_t reserved1;
+} proto_map6_chunk;
+
+/* 24 bytes. watermark is the sim_tick of the last write.
+ * terrain_id 0 is not used in a world store.
+ */
+typedef struct proto_map6_cell {
+	int32_t x;
+	int32_t y;
+	uint32_t terrain_id;
+	uint32_t flags;
+	uint64_t watermark;
+} proto_map6_cell;
+
+#define PROTO_OBJ6_MAGIC PROTO_FOURCC('O', 'B', 'J', '6')
+#define PROTO_OBJ6_VERSION 1u
+
+/* Same 24-byte header as OBJ5. Entity prefixes and component
+ * layouts are the OBJ5 records. The magic and version differ.
+ */
+typedef struct proto_obj6_chunk {
+	uint32_t magic;
+	uint16_t version;
+	uint16_t reserved0;
+	uint32_t entity_count;
+	uint32_t generation;
+	uint32_t reserved1;
+	uint32_t reserved2;
+} proto_obj6_chunk;
+
+/* Prepared test world is 200 by 200. A larger count fails the load. */
+#define PROTO_MAP6_SIDE_MAX 200u
+#define PROTO_MAP6_CELL_CAP (PROTO_MAP6_SIDE_MAX * PROTO_MAP6_SIDE_MAX)
+
+/* Live ruleset6 cache. Header and cells differ from MAP5. The
+ * object slots and the trailer (tail, pubs, results, affords,
+ * cargos, publish) are the ruleset5 records.
+ */
+static inline size_t proto_map6_image_bytes(uint32_t cell_count)
+{
+	return sizeof(struct proto_map6_chunk) +
+	       (size_t)cell_count * sizeof(struct proto_map6_cell) +
+	       (size_t)PROTO_MAP5_OBJECT_CAP * sizeof(struct proto_map_object) +
+	       sizeof(struct proto_map5_tail) +
+	       (size_t)PROTO_MAP5_OBJECT_CAP * sizeof(struct proto_map5_pub) +
+	       (size_t)PROTO_MAP5_RESULT_CAP * sizeof(struct proto_map5_result) +
+	       sizeof(struct proto_map5_affords) +
+	       sizeof(struct proto_map5_cargos) +
+	       sizeof(struct proto_map5_publish);
+}
+
+_Static_assert(sizeof(struct proto_store6_hdr) == 16u, "store6 header");
+_Static_assert(sizeof(struct proto_store6_section) == 24u, "store6 section");
+_Static_assert(sizeof(struct proto_store6_hdr) == sizeof(struct proto_store5_hdr),
+	       "store directory");
+_Static_assert(sizeof(struct proto_store6_section) == sizeof(struct proto_store5_section),
+	       "store section");
+_Static_assert(sizeof(struct proto_map6_chunk) == 40u, "map6 chunk");
+_Static_assert(offsetof(struct proto_map6_chunk, generation) == 8u, "map6 generation");
+_Static_assert(offsetof(struct proto_map6_chunk, world_gen) == 16u, "map6 world");
+_Static_assert(offsetof(struct proto_map6_chunk, flags) == 24u, "map6 flags");
+_Static_assert(offsetof(struct proto_map6_chunk, cell_count) == 28u, "map6 cells");
+_Static_assert(offsetof(struct proto_map6_chunk, objects_reserved) == 32u, "map6 reserved");
+_Static_assert(sizeof(struct proto_map6_cell) == 24u, "map6 cell");
+_Static_assert(offsetof(struct proto_map6_cell, terrain_id) == 8u, "map6 terrain");
+_Static_assert(offsetof(struct proto_map6_cell, flags) == 12u, "map6 cell flags");
+_Static_assert(offsetof(struct proto_map6_cell, watermark) == 16u, "map6 watermark");
+_Static_assert(sizeof(struct proto_obj6_chunk) == 24u, "obj6 chunk");
+_Static_assert(sizeof(struct proto_obj6_chunk) == sizeof(struct proto_obj5_chunk),
+	       "obj6 matches obj5");
+_Static_assert(PROTO_MAP6_CELL_CAP == 40000u, "map6 cell cap");
+_Static_assert(PROTO_STORE6_MAGIC != PROTO_STORE5_MAGIC, "STR6 is not STR5");
+_Static_assert(PROTO_MAP6_MAGIC != PROTO_MAP5_MAGIC, "MAP6 is not MAP5");
+_Static_assert(PROTO_OBJ6_MAGIC != PROTO_OBJ5_MAGIC, "OBJ6 is not OBJ5");
+
 #endif
