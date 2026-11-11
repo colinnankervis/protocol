@@ -27,8 +27,9 @@ when the delta would be larger than a full view.
 - The agent applies a delta only if its base matches the last applied
   world_version. Otherwise it ignores the delta and requests a full
   snapshot.
-- The client may ignore deltas and always request full for now.
-  The frame must still parse.
+- The client applies a delta whose base matches the last applied
+  world_version. Otherwise it leaves the image unchanged and requests
+  a full snapshot. A generation that is not newer is ignored.
 
 ## Done
 

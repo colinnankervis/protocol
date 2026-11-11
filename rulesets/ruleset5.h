@@ -65,6 +65,11 @@ void ruleset5_note_enter(const struct proto_enter *enter);
 void ruleset5_apply_capability(void *state, const struct proto_action *slot,
 			       const uint8_t *bytes, uint32_t nbytes);
 
+/* The ring already applied this actor in the current drain. Record
+ * a rejection and do not run the action.
+ */
+void ruleset5_drop_duplicate(void *state, const struct proto_action *slot);
+
 /* Copies the readout from the latest SCAN apply and clears it.
  * A refused scan has nbytes 0 and that command's seq. A null
  * pointer leaves the buffer alone.
