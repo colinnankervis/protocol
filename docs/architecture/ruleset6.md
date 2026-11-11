@@ -14,6 +14,11 @@ OBJ6 reuses the OBJ5 component model unchanged (POSITION, KIND, NAME, QUANTITY, 
 
 terrain_id 0 is reserved for belief maps and means “never observed.” World stores never use it.
 
+## Channels
+
+- System channel: caste-wide or login-wide resources that are not bound to any actor_id. The initial belief-map load (and any future caste-wide control) travels here.
+- Actor channel: per-entity traffic. Viewport snapshots, deltas, action results, and later per-body messages travel here, always tagged with the actor_id.
+
 ## Phase 1 — Viewport extraction
 
 World map grows (test size 200×200) and lives only in simulation.
