@@ -526,8 +526,35 @@ typedef struct proto_view_result {
 	uint64_t agent_version;
 } proto_view_result;
 
+/* Ruleset 6 window. It follows the snapshot or delta header and
+ * is absent on every other ruleset. origin is the world coordinate
+ * of local (0,0). The actor sits at local (4,4). publisher is 0
+ * for a player and the actor id for an agent body. A snapshot then
+ * carries cell_count proto_map6_cell records (the 9 by 9, world
+ * coordinates, terrain_id 0 and watermark 0 outside the map).
+ * A delta's cell replace and add bodies are proto_map6_cell.
+ * Objects, the name table, affordances, cargo, and actions follow
+ * a snapshot the same way as ruleset 5.
+ */
+#define PROTO_VIEW6_SIDE 9u
+#define PROTO_VIEW6_CELLS (PROTO_VIEW6_SIDE * PROTO_VIEW6_SIDE)
+#define PROTO_VIEW6_CENTER 4
+
+typedef struct proto_view6_window {
+	int32_t origin_x;
+	int32_t origin_y;
+	uint32_t reserved0;
+	uint32_t reserved1;
+	uint64_t publisher;
+	uint64_t world_gen;
+} proto_view6_window;
+
 _Static_assert(sizeof(struct proto_view_snapshot) == 56u, "snapshot");
 _Static_assert(sizeof(struct proto_view_delta) == 56u, "delta");
+_Static_assert(sizeof(struct proto_view6_window) == 32u, "view6 window");
+_Static_assert(PROTO_VIEW6_CELLS == 81u, "view6 cells");
+_Static_assert(offsetof(struct proto_view6_window, publisher) == 16u, "view6 publisher");
+_Static_assert(offsetof(struct proto_view6_window, world_gen) == 24u, "view6 world");
 _Static_assert(offsetof(struct proto_view_delta, base_world_version) == 32u, "delta base");
 _Static_assert(offsetof(struct proto_view_delta, world_version) == 40u, "delta world");
 _Static_assert(offsetof(struct proto_view_delta, agent_version) == 48u, "delta agent");
