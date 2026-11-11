@@ -15,7 +15,7 @@ Companion to agent `docs/architecture/gm-load-unload.md` and `phase2a-family-pro
 
 The host chooses the lowest empty slot. `kind` is 0. The reply text carries placement, routing id, and display name. A bare load inserts when that script has no unplaced row, and reattaches the row when it is the only unplaced one. Two or more unplaced rows are status 4 `ambiguous`. `new` always inserts. An ordinal reattaches that display. Ordinal is one more than the maximum ordinal still stored for that agent and `caste_type`. The display split is the last `-` whose suffix is a decimal integer >= 1 with no leading zero. Unload keeps the `caste` row. `drop` deletes it.
 
-`spawnunit <caste_id> <x> <y>` is a game-master world action. It is action 20. It is not this admin frame and it is not `PROTO_ACTION_CREATE`. `<caste_id>` is `caste.id`.
+`spawnunit <caste_id> <x> <y>` is a game-master world action. It is action 20. It is not this admin frame and it is not `PROTO_ACTION_CREATE`. `<caste_id>` is `caste.id`. The client may accept `spawnunit <display_name>` and still puts `caste.id` on the action.
 
 ## Status
 
