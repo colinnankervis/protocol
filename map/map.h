@@ -380,8 +380,10 @@ typedef struct proto_comp_hdr {
  *
  * The cargo block follows the affordance block. It is derived
  * cache, not part of the MAP5 or OBJ5 file. A pack's account_id
- * is the player account. Items in a pack are contained entities
- * and are absent from the object array and from proto_map5_pub.
+ * is the actor id. For a player that id is the account. A unit
+ * pack uses the unit actor id and appears once that body has
+ * held an item. A hall has no pack. Items in a pack are contained
+ * entities and are absent from the object array and from proto_map5_pub.
  *
  * proto_map5_publish follows the cargo block. It is derived
  * cache, not part of the STR5 file. kind 0 is a full snapshot.
@@ -411,7 +413,7 @@ typedef struct proto_map5_pub {
 	uint16_t name_len;
 	uint16_t reserved;
 	char name[PROTO_MAP5_NAME_MAX];
-	uint64_t agent_version; /* player account's counter, else 0 */
+	uint64_t agent_version; /* player or unit counter, else 0 */
 } proto_map5_pub;
 
 /* One applied action in the tick that published this image.
@@ -473,7 +475,7 @@ typedef struct proto_map5_affords {
 
 /* ECS_INV_CAP. Not a new cap. */
 #define PROTO_MAP5_CARGO_CAP 8u
-/* ECS_ACCT_CAP. Every player pack, including accounts with no socket. */
+/* Cap on packs. A player always has one. A unit has one after it has held an item. */
 #define PROTO_MAP5_CARGO_PACKS 128u
 
 typedef struct proto_map5_cargo_item {

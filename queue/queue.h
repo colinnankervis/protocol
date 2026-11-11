@@ -90,8 +90,9 @@
  */
 #define PROTO_ACTION_TRACE_MODE 17u
 #define PROTO_ACTION_TRACE_TARGET 18u
-/* Marker only. The s-expression is the session capability annex,
- * not this slot and not an ACTIONS id. The client never sends it.
+/* Marker only. The s-expression is one session capability annex,
+ * not this slot and not an ACTIONS id. reserved1 is that annex
+ * index. The client never sends it.
  */
 #define PROTO_ACTION_CAPABILITY 19u
 /* Game master. caste.id in target_id. Cell in x, y. reserved1 is

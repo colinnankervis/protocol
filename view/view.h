@@ -22,7 +22,9 @@
  * not a request for that observation, and it gets no reply.
  * The snapshot header carries ruleset_id and sim_tick. HELLO
  * does not. ruleset5 follows the object list with a name table,
- * then the affordance sets, then that account's cargo section.
+ * then the affordance sets, then that actor's cargo section.
+ * The actor is the player account, or the earliest admitted
+ * unit on a caste socket.
  * Every applied ruleset5 action also produces a RESULT frame.
  * docs/architecture/ruleset.md.
  */
@@ -42,6 +44,10 @@
 #define PROTO_VIEW_MAX_OBJECTS 128u
 #define PROTO_VIEW_MAX_ACTIONS 64u
 
+/* Bodies one connection may hold. A player uses one. A caste uses
+ * up to this many, and a spawn past it is refused. */
+#define PROTO_ACTOR_CAP 16u
+
 enum proto_view_type {
 	PROTO_VIEW_HELLO = 1,
 	PROTO_VIEW_SNAPSHOT = 2,
@@ -59,7 +65,9 @@ enum proto_view_type {
 	PROTO_VIEW_GM_REPLY = 14, /* comm -> that client; proto_gm_reply */
 	PROTO_VIEW_CASTE = 15, /* worker -> comm after HELLO; proto_view_caste */
 	PROTO_VIEW_ROSTER = 16, /* comm -> worker; proto_view_roster */
-	PROTO_VIEW_TEXT = 17 /* comm -> that game master; proto_scan_text */
+	PROTO_VIEW_TEXT = 17, /* comm -> that game master; proto_scan_text */
+	PROTO_VIEW_BUNDLE = 18, /* comm -> peer; proto_view_bundle, then entries */
+	PROTO_VIEW_COMMANDS = 19 /* worker -> comm; proto_view_commands, then entries */
 };
 
 /* One cell readout. nbytes is the text length. Bytes past nbytes
@@ -131,6 +139,49 @@ _Static_assert(sizeof(struct proto_capability_actor_header) == PROTO_CAPABILITY_
 _Static_assert(offsetof(struct proto_capability_actor_header, actor_id) == 8u,
 	       "CAP1 actor");
 
+/* One generation of per-actor views. count is 0..PROTO_ACTOR_CAP.
+ * A player bundle has count 1. Each entry follows the header:
+ * proto_view_bundle_entry, then nbytes of a snapshot or a delta.
+ * A snapshot payload is the snapshot header, cells, objects, the
+ * name table, that actor's affordances, that actor's cargo, then
+ * the actions header and its ids. A delta payload is the delta
+ * header plus that actor's ops. Roster frames are not inside this.
+ */
+typedef struct proto_view_bundle {
+	uint64_t generation;
+	uint32_t count;
+	uint32_t reserved;
+} proto_view_bundle;
+
+typedef struct proto_view_bundle_entry {
+	uint64_t actor_id;
+	uint16_t kind; /* PROTO_VIEW_SNAPSHOT or PROTO_VIEW_DELTA */
+	uint16_t reserved;
+	uint32_t nbytes;
+} proto_view_bundle_entry;
+
+/* One think of capability requests. count is 1..PROTO_ACTOR_CAP.
+ * Each entry is proto_view_command_entry, then nbytes of the
+ * s-expression. The actor header names the body.
+ */
+typedef struct proto_view_commands {
+	uint32_t count;
+	uint32_t reserved;
+} proto_view_commands;
+
+typedef struct proto_view_command_entry {
+	uint32_t nbytes;
+	uint32_t reserved;
+	struct proto_capability_actor_header header;
+} proto_view_command_entry;
+
+_Static_assert(sizeof(struct proto_view_bundle) == 16u, "view bundle");
+_Static_assert(sizeof(struct proto_view_bundle_entry) == 16u, "bundle entry");
+_Static_assert(sizeof(struct proto_view_commands) == 8u, "command bundle");
+_Static_assert(sizeof(struct proto_view_command_entry) == 24u, "command entry");
+_Static_assert(offsetof(struct proto_view_command_entry, header) == 8u,
+	       "command actor");
+
 /* One spoken line. text_len is 1..PROTO_SAY_MAX. name_len is
  * 1..PROTO_SAY_NAME_MAX. Bytes past each length are 0. The name
  * is the username the client shows in the top bar. The client
@@ -194,7 +245,8 @@ enum proto_view_reject {
 	PROTO_VIEW_REJECT_STALE = 6, /* world-version or agent-version behind */
 	PROTO_VIEW_REJECT_EXPIRED = 7,
 	PROTO_VIEW_REJECT_BAD_SCHEMA = 8,
-	PROTO_VIEW_REJECT_UNKNOWN = 9 /* affordance-id is not registered */
+	PROTO_VIEW_REJECT_UNKNOWN = 9, /* affordance-id is not registered */
+	PROTO_VIEW_REJECT_BUSY = 10 /* that actor already has a command in the ring */
 };
 
 /* 1 when every byte is printable ASCII or tab, LF, or CR, and the
@@ -274,7 +326,7 @@ _Static_assert(sizeof(struct proto_view_hello) == 104u, "view hello");
  * pause switch is gm. HELLO does not carry these ids.
  * world_version and agent_version are simulation counters.
  * They are not generation and they are not sim_tick.
- * agent_version is the observing agent's counter.
+ * agent_version is the addressed body's counter.
  */
 #define PROTO_VIEW_NAME_MAX PROTO_MAP5_NAME_MAX
 
@@ -293,7 +345,7 @@ typedef struct proto_view_snapshot {
 /* PROTO_VIEW_DELTA payload. nbytes on the frame is this header
  * plus every op. base_world_version is the version the ops apply
  * to. world_version and agent_version are the counters after the
- * ops. agent_version is the observing agent's counter. A full
+ * ops. agent_version is the addressed body's counter. A full
  * snapshot remains the fallback. PROTO_VIEW_MORE on a delta is
  * not a continued view.
  * Each op is proto_delta_op, then nbytes body bytes.

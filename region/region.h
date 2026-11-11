@@ -60,8 +60,9 @@
 #define PROTO_CONTROL_REGION_READY 1u
 #define PROTO_CONTROL_REGION_MAP_CAP 8u
 /* Fixed table. One session is one queue of PROTO_QUEUE_CAP slots.
- * 64 sessions, each with a scan annex, keep the region near 1.8 MiB.
- * Raising the session cap or the scan annex changes
+ * 64 sessions, each with a scan annex and PROTO_ACTOR_CAP capability
+ * annexes, keep the region near 2.7 MiB. Raising the session cap,
+ * the actor cap, or the scan annex changes
  * sizeof(struct proto_control_region), so the master, the
  * simulation, and communication must be rebuilt and restarted.
  * Player objects plus the map's own objects must also fit in
@@ -92,8 +93,9 @@ typedef struct proto_control_map_slot {
  */
 /* enter is written by communication under mu when it queues ENTER.
  * Simulation reads it when it applies that slot. It is not part of
- * the 256-slot queue. capability is the same kind of annex for
- * PROTO_ACTION_CAPABILITY. A binary command does not write it.
+ * the 256-slot queue. capability[PROTO_ACTOR_CAP] is one annex per
+ * actor for PROTO_ACTION_CAPABILITY. The marker's reserved1 is the
+ * annex index. A binary command does not write an annex.
  * nbytes 0 means empty. scan is the cell readout. The world thread
  * writes it after PROTO_ACTION_SCAN. Communication reads it when
  * that result is sent and then clears nbytes.
@@ -110,7 +112,7 @@ typedef struct proto_control_session {
 	pthread_cond_t space;
 	struct proto_action_queue queue;
 	struct proto_enter enter;
-	struct proto_capability capability;
+	struct proto_capability capability[PROTO_ACTOR_CAP];
 	struct proto_scan_text scan;
 } proto_control_session;
 
@@ -179,15 +181,15 @@ _Static_assert(offsetof(struct proto_control_session, queue) == 136u,
 	       "session queue");
 _Static_assert(sizeof(struct proto_capability) == 1032u, "capability annex");
 _Static_assert(sizeof(struct proto_scan_text) == 1040u, "scan annex");
-_Static_assert(sizeof(struct proto_control_session) == 28992u, "session size");
+_Static_assert(sizeof(struct proto_control_session) == 44472u, "session size");
 _Static_assert(offsetof(struct proto_control_session, enter) == 26792u, "enter annex");
 _Static_assert(offsetof(struct proto_control_session, capability) == 26920u,
 	       "capability annex");
-_Static_assert(offsetof(struct proto_control_session, scan) == 27952u, "scan annex");
-_Static_assert(offsetof(struct proto_control_region, work_mu) == 1856152u,
+_Static_assert(offsetof(struct proto_control_session, scan) == 43432u, "scan annex");
+_Static_assert(offsetof(struct proto_control_region, work_mu) == 2846872u,
 	       "work mutex");
-_Static_assert(offsetof(struct proto_control_region, paused) == 1856244u, "paused");
-_Static_assert(sizeof(struct proto_control_region) == 1856248u, "region size");
+_Static_assert(offsetof(struct proto_control_region, paused) == 2846964u, "paused");
+_Static_assert(sizeof(struct proto_control_region) == 2846968u, "region size");
 
 static inline void proto_control_region_publish(struct proto_control_region *region)
 {
