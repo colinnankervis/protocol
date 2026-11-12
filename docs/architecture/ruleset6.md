@@ -10,7 +10,20 @@ STR6 (magic STR6, version 1):
 
 MAP6 header (40 bytes) adds `world_gen` (constant world-instance identity).
 MAP6 cell is 24 bytes: x, y, terrain_id, flags, watermark (sim_tick of last write).
-OBJ6 reuses the OBJ5 component model unchanged (POSITION, KIND, NAME, QUANTITY, CAPACITY, INVENTORY, ACCOUNT, VITALS, IDENTITY).
+
+OBJ6 header is 24 bytes: magic `OBJ6`, version 1, `entity_count` at offset 8, `generation` (`uint32`) at offset 12. The on-disk entity prefix is 12 bytes: `uint64 object_id`, `uint16 comp_count`, `uint16 reserved`. The C struct is `proto_obj5_entity`. `sizeof` that struct is not the stride, because the `uint64` adds tail padding. `PROTO_OBJ5_ENTITY_BYTES` is 12. Components follow with no gap. Each is `uint16 type`, `uint16 size`, then `size` payload bytes. Writers round `size` up to a multiple of 4 and zero the pad.
+
+- position (1): two `int32`, size 8
+- kind (2): `uint32 designation_id`, size 4
+- name (3): `uint16` length, then that many bytes, pad through `size`. Length is at most `PROTO_MAP5_NAME_MAX` (32)
+- quantity (4): `int32`, size 4
+- capacity (5): `int32`, size 4
+- inventory (6): `uint32` count, then that many `uint64` ids. Size is 4 plus 8 times the count
+- account (7): one `uint64`, size 8
+- vitals (8): four `uint8` (health, thirst, hunger, reserved), size 4
+- identity (9): 56 bytes. `kind`, `singleton`, `caste_len`, `caste_id`, `family_id`, `actor_id`, `caste[32]`
+
+What those records mean on a body is `ruleset/docs/architecture/ruleset6.md`.
 
 terrain_id 0 is reserved for belief maps and means “never observed.” World stores never use it.
 
