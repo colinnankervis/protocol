@@ -1,43 +1,28 @@
 # MAP6
 
-Immediate map cut (ruleset6). Builds on existing snapshot and delta machinery.
+Frame bytes for the ruleset 6 store and the wire window. Policy is `ruleset/docs/architecture/ruleset6.md`. What a session sends is `communication/docs/architecture/map6.md`.
 
 ## World and window
 
-- World grows to 100×100.
-- Every snapshot is a centered 9×9 (entity at local 4,4).
-- Chunked with the existing PROTO_VIEW_MORE flag. A multi-chunk view keeps MORE set until the final frame. Receiver does not treat the map complete until the flag clears.
+`PROTO_MAP6_SIDE_MAX` is 200. `PROTO_MAP6_CELL_CAP` is 40000. A larger side fails the ruleset load. The prepared test world is 200×200.
 
-## Snapshot header additions
+The memfd image is the whole world: `proto_map6_chunk` (40 bytes), then `cell_count` cells of 24 bytes, then the object slots and trailer that ruleset 5 already uses (`PROTO_MAP5_OBJECT_CAP` objects, tail, pubs, results, affords, cargos, publish). `cell_count` is at offset 28. The MAP5 count is at offset 20. Do not read one through the other header. In the file, the word after `cell_count` is `objects_reserved` and is 0. The live cache reuses that word as the positioned-object count. `world_gen` is at offset 16 and a tick does not change it. A cell watermark is the `sim_tick` of the last write. Terrain 0 is not used in a world store.
 
-- origin / offset (world coordinates of the local 0,0 of this window)
-- publisher tag (0 = own live window; positive = other actor or teammate id; flag/high bit for base-map chunk)
-- geometry id (coordinate system / map layout)
-- per-cell generation watermark (sim_tick or local sequence written with the cell)
+The wire snapshot is not that image. After `proto_view_snapshot` comes `proto_view6_window` (32 bytes: origin, publisher, `world_gen`). There is no geometry-id field. Then 81 `proto_map6_cell` records (`PROTO_VIEW6_SIDE` 9, center 4). Origin is the world coordinate of local (0,0) and may be negative. A cell outside the map is terrain 0 and watermark 0. Publisher is 0 for a player and the actor id for an agent body. Objects, the name table, affordances, and cargo follow as they do for ruleset 5. `PROTO_VIEW_MORE` stays set until the final frame of a multi-chunk view. The receiver does not treat the map complete until the flag clears.
 
-Lone player or singleton agent is the degenerate case of a single publisher. The same snapshot format and consumer merge path accept additional publishers later (family actors, teammate views).
+A lone player or a singleton agent is one publisher. The same window can name another publisher later. That merge is not built.
 
-## Belief maps (server-side source of truth)
+## Belief maps (later)
 
-What an observer has seen is stored server-side and is authoritative:
+Not built. No program writes these files. The next cut is `communication/docs/architecture/map6.md`: one map per player and per instantiated caste, under `comm/players` and `comm/agents`. There is no `families/` directory.
 
-- `/home/gamed/<gamename>/players/<playername>/<mapname>.str`
-- `/home/gamed/<gamename>/agents/<agentname>/<mapname>.str`
-- `/home/gamed/<gamename>/families/<familyname>/<mapname>.str`
+Team maps are `message/docs/architecture/team-maps.md`.
 
-The `families/` path is a leftover name. STR, MAP, and OBJ still store family fields, and ruleset5 writes `family_id` 0. Leave those fields. The MAP6 pass is what removes them. Do not strip them in a ruleset5 edit.
-- `/home/gamed/<gamename>/teams/<teamname>/<mapname>.str` (message-host, later cut)
-
-These start empty/sparse and are filled by the same 9×9s (or deltas) that are sent on the wire. Communication threads merge into the per-observer maps; the message-host merges into team maps.
-
-Client and agent C-layer local copies are non-authoritative caches only (performance or offline viewing). On login the server-side belief map is the one loaded when it exists.
+`family_id` is still on the identity record and is written 0. It is not a family, and this cut does not remove the field. Do not strip it in a Ruleset 5 edit.
 
 ## Persistence (`flush`)
 
-`flush` is the persistence switch. The name is unchanged.
-
-- `flush=off`: simulation store is read once at startup and never written. No flush threads exist anywhere. Belief maps and any client/agent caches live only in RAM and disappear when the connection or game ends.
-- `flush=on`: flush threads write the authoritative simulation map and all belief maps to their backing-store paths. Client/agent caches may also be written but remain non-authoritative.
+World flush is `ruleset/docs/architecture/ruleset6.md`. `0` is off, `1` is on, and `objects` is not accepted. Off reads the store once. On writes that store from the simulation flush thread. Belief-map files are not written. When that later phase exists, the same switch is the intended flush for those files. Off would keep them in RAM. On would write them where there is a single writer.
 
 ## Deltas
 

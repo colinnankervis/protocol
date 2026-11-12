@@ -17,17 +17,9 @@ written to match these fields, for both SQLite and MySQL.
 | `region/` | the simulation initializes the control memfd and publishes ready and the map sizes | the communication daemon reads the region and writes the session queue |
 | `map/` | the simulation writes the cache image in the map memfd | the communication daemon reads it; a host-local admin tool may map it |
 | `lock/` | the simulation initializes the store-push claim table and is the only process that claims a slot | the communication daemon includes the layout and does not claim a slot to read |
-| `schedule/` | sim | the log, as the kind of an event sim already ran |
 | `view/` | comm sends the stream; the client or agent/run sends commands | text, gui, the small agent client, agent/run |
-| `auth/` | historian | master and comm, and only as a token |
-| `handoff/` | historian for a join; master for a shard crossing | master, then comm |
 | `control/` | PHP, on the master listener | the master daemon |
 | `login/` | the client or an agent thread, on the communication port | the communication daemon |
-| `log/` | any process, as an insert | historian readers |
-| `mind/` | agent/train publishes; historian stores the bytes | agent/run installs one by id |
-
-`mind/` is here because those records cross a process.
-Minds, cultures, and genomes move between train, the historian, and run.
 
 `region/` is the control memfd, `region/region.h`. The simulation
 initializes it and publishes ready. The communication daemon reads

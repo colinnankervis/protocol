@@ -1,6 +1,6 @@
 # Ruleset 6 + STR6
 
-Ruleset 5 is frozen. All new development is Ruleset 6, which uses the STR6 store (MAP6 cells + OBJ6 entities). Every Ruleset 5 behavior, component, action, affordance, and the existing per-actor_id view slicing is carried forward. The increment exists so new actions and simulation functions can be added without touching the frozen ruleset.
+The live policy is `ruleset/docs/architecture/ruleset6.md`. Phase 1, the centered 9×9, is what communication sends now (`communication/docs/architecture/map6.md`). Phase 2 is that same communication note. Phase 3 below is not built. Its channel sentences are not copied elsewhere, so they stay in this note.
 
 ## Store format
 
@@ -31,24 +31,11 @@ Snapshots and deltas describe only that viewport and carry:
 
 Any viewport cell whose world coordinate lies outside the map is emitted empty (terrain_id 0). The map does not wrap.
 PROTO_VIEW_MORE is used for multi-chunk replies.
-Player client receives one viewport; an agent receives one per actor_id it controls (Ruleset 5 slicing carried forward).
+A player client receives one viewport. An agent receives one viewport per `actor_id` it controls.
 
 ## Phase 2 — Local belief maps
 
-One sparse MAP6 belief map per player and per instantiated caste (caste.id).
-Paths (using the persisted display name):
-- /home/gamed/<gamename>/comm/players/<display_name>/<mapname>.str
-- /home/gamed/<gamename>/comm/agents/<stored-display-name>/<mapname>.str
-
-<mapname> comes from the root_store_location key in <gamename>.conf.
-
-On first connection communication creates the in-memory map (all terrain_id 0). If flush=on and the file is absent it writes the empty file immediately; if the file exists it loads it.
-Initial load is a system-channel request (no actor_id) answered by chunked snapshots (PROTO_VIEW_MORE until final). Client reports to stdout/stderr; agent writes success to agent_log.
-Thereafter every viewport is merged into the belief map by the communication thread (sole writer) and sent on the actor channel.
-Client presentation and agent readout keep only an in-memory copy; they never flush.
-Belief-map deltas name both world_gen and the highest watermark the receiver holds; mismatch falls back to chunked full.
-
-Empty team and team_member tables are created. “Is on team?” returns false. Placeholder shared-map descriptor and enqueue hook exist but are unreachable.
+Not built. Communication owns this cut. The directories and the load are `communication/docs/architecture/map6.md`: `comm/players` and `comm/agents`. This repository does not name another path.
 
 ## Phase 3 — Message process and shared belief map
 
@@ -62,9 +49,7 @@ Message bus carries desires, reports, inspect traffic.
 
 ## Persistence
 
-flush=on/off is unchanged from Ruleset 5 and applies uniformly to the world store, local belief maps, and the shared team map.
-flush=off: read once, no writes.
-flush=on: flush on write (double-buffer where there is a single writer).
+World flush is `ruleset/docs/architecture/ruleset6.md`. `0` is off, `1` is on, and `objects` is not accepted. The same switch is the intended flush for local belief maps and the shared team map once those phases exist. Off reads once and does not write. On flushes on write where there is a single writer.
 
 ## Out of scope
 

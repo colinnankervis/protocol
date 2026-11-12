@@ -7,33 +7,39 @@ The simulation daemon is the mechanism. A ruleset is the policy: the map, the ph
 ## Design
 
 - Keep the interface in protocol. `rulesets/ruleset_contract.h` is the contract. A ruleset includes it. The server, the client, and the agent do not define a second copy.
-- Registration is data-driven and optional. The entry point is the export `sim_ruleset5_export`. A process that wants the ruleset calls that function. There is no constructor and no linker-only table. A build that does not link the library does not register it.
+- Registration is data-driven and optional. The entry point is `sim_rulesetN_export`. The live name is `ruleset6` (`sim_ruleset6_export`). `ruleset5` remains `sim_ruleset5_export`. A process that wants a ruleset calls that function. There is no constructor and no linker-only table. A build that does not link the library does not register it.
 - Hide private state. `load` stores an opaque pointer. Callers pass that pointer to `apply`. They do not read the ruleset's own fields. The dependency arrow points only from the ruleset to protocol records (`proto_action`, `proto_map_chunk`). A protocol header does not include a ruleset.
 - Version the contract. `SIM_RULESET_VERSION` is 2. `sim_ruleset.version` carries that value. A caller refuses a different version. The version is the shape of this struct, not the snapshot's ruleset id.
-- Each ruleset lives in its own static library. That library exports only its `sim_rulesetN_export` function. ruleset5 exports `sim_ruleset5_export` and no other symbol. `rulesets/ruleset5.h` declares that function and includes `rulesets/ruleset_contract.h`. It does not define a second struct.
+- Each ruleset lives in its own static library. That library exports only its `sim_rulesetN_export` function. `rulesets/ruleset6.h` declares `sim_ruleset6_export`. `rulesets/ruleset5.h` declares `sim_ruleset5_export` and includes `rulesets/ruleset_contract.h`. Neither header defines a second struct.
 
 The same export is what a static link calls today and what a later `dlopen` would resolve. The loader needs that one name.
 
 ## Operations
 
-`sim_ruleset5_export` returns the `struct sim_ruleset` for ruleset5.
+`sim_ruleset6_export` returns the live `struct sim_ruleset`. `sim_ruleset5_export` returns the ruleset5 table. The fields are the same shape.
 
 - `version` is `SIM_RULESET_VERSION`.
 - `name` is the ruleset's name. It stays in the process. It is not a field on the view snapshot.
 - `load` reads `path`, stores private state in `*state`, and writes how many bytes that load produced in `*nbytes`. The return is 0 on success and negative on failure.
 - `apply` performs one `proto_action` against that state. It has no status return.
-- `legal_actions` is the query. `image` points at the `proto_map_chunk` that begins the map image. The cells and objects follow that header, as in `map.h`. The call writes the action ids that `observer_id` may be offered. On entry `*count` is the capacity of `ids`. On success `*count` is the number written and the return is 0. On failure the return is negative.
+- `legal_actions` is the query. `image` points at the `proto_map_chunk` that begins the map image. The cells and objects follow that header, as in `map.h`. The call writes the action ids that `observer_id` may be offered. On entry `*count` is the capacity of `ids`. On success `*count` is the number written and the return is 0. On failure the return is negative. Ruleset 6 casts this pointer to `struct proto_map6_chunk *`. MAP6 `cell_count` is not at the MAP5 offset. A caller must not read that field through `proto_map_chunk` for a Ruleset 6 image.
 - `set_persist` records the `flush` key. `0` is off. `1` is on. The simulation calls it once at startup, before load. The value `objects` is not accepted.
-- `save` runs on the world thread. It copies the cells and the entities into one new STR5 buffer. `*bytes` is NULL when persist is off, or when nothing has changed since the last successful copy. The caller owns a non-NULL buffer. The return is 0 on success and negative on failure.
+- `save` runs on the world thread. It copies the cells and the entities into one new store buffer. Ruleset 6 writes STR6. Ruleset 5 writes STR5. `*bytes` is NULL when persist is off, or when nothing has changed since the last successful copy. The caller owns a non-NULL buffer. The return is 0 on success and negative on failure.
 - `save_result` runs after that write. `ok` is 0 when the write failed, and the ruleset keeps the cells and the entities dirty so the next `save` tries the whole file again.
 
 There is no second query on this contract.
 
 ## View
 
-The snapshot carries a small id, not the name. `proto_view_snapshot.ruleset_id` is that id. 0 means the snapshot names no ruleset. 5 is ruleset5, the ruleset `sim_ruleset5_export` returns. The first snapshot of an observation carries it, and a continued snapshot (`PROTO_VIEW_MORE`) carries the same id. HELLO does not. The records that follow the snapshot header are `proto_map_cell` and `proto_map_object` from `map.h`. A cell has a flags word. The object is 40 bytes. `agent_mark` 0 means the vital bytes and `actor_id` are absent. OBJ5 types 8 (`PROTO_COMP_VITALS`) and 9 (`PROTO_COMP_IDENTITY`) are optional and travel together. Deer, halls, items, and a corpse omit both. OBJ5 version stays 5. No rule reads the vital bytes. The header also carries `sim_tick`. A ruleset5 snapshot appends a name table after the objects, then the affordance sets, then that account's cargo section. The wire affordance trailer omits another actor's entire DEPOSIT action. TRACE_MODE and TRACE_TARGET are omitted the same way. It does not write that action with an empty target list. The owning account still receives its own deposit targets. `action_count` on the wire is the number of action records written. Contained items stay out of the object list and the name table.
+The snapshot carries a small id, not the name. `proto_view_snapshot.ruleset_id` is that id. 0 means the snapshot names no ruleset. 6 is ruleset6, the ruleset `sim_ruleset6_export` returns. 5 is ruleset5. The first snapshot of an observation carries it, and a continued snapshot (`PROTO_VIEW_MORE`) carries the same id. HELLO does not.
+
+A ruleset 6 snapshot follows the header with `proto_view6_window` (origin, publisher, `world_gen`) and then 81 `proto_map6_cell` records. Cells are world coordinates. Terrain 0 and watermark 0 mark a cell outside the map. Objects, the name table, affordances, and cargo follow as they do for ruleset 5. The window layout is `view/view.h`.
+
+A ruleset 5 snapshot's records after the header are `proto_map_cell` and `proto_map_object` from `map.h`. A cell has a flags word. The object is 40 bytes. `agent_mark` 0 means the vital bytes and `actor_id` are absent. OBJ5 types 8 (`PROTO_COMP_VITALS`) and 9 (`PROTO_COMP_IDENTITY`) are optional and travel together. Deer, halls, items, and a corpse omit both. OBJ5 version stays 5. No rule reads the vital bytes. The header also carries `sim_tick`. A ruleset5 snapshot appends a name table after the objects, then the affordance sets, then that account's cargo section. The wire affordance trailer omits another actor's entire DEPOSIT action. TRACE_MODE and TRACE_TARGET are omitted the same way. It does not write that action with an empty target list. The owning account still receives its own deposit targets. `action_count` on the wire is the number of action records written. Contained items stay out of the object list and the name table.
 
 ## ruleset5
+
+The live ruleset is ruleset 6. Its predicates, store, and flush are `ruleset/docs/architecture/ruleset6.md`. This section is Ruleset 5. The simulation can still select it by `ruleset_name`. It is not the live map.
 
 ruleset5 is one 10 by 10 chunk and one world thread. The snapshot id is 5. Entities live in a sparse set inside the simulation daemon. `load`, `apply`, and `legal_actions` are thin adapters over that set. This repository does not define the body. `rulesets/ruleset5.h` declares `sim_ruleset5_export`.
 
