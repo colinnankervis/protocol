@@ -172,22 +172,37 @@ units when it builds a view. A player client does not map this
 image. An admin tool on the simulation host may.
 
 
-Entity flush
-------------
+Publish
+-------
 
-`flush=off` does not start a flush thread. `flush=on` does. The
-world thread copies the cells and the entities into one `STR5`
-buffer, and the flush thread writes that buffer to `path.tmp`,
-fsyncs, and renames it over the map path. The value
-`objects` is rejected. The world thread mutates only
-Back. The seqlock section stores `front_offset` and does not copy
-the map. `read_index` advances only after that store. This cut
-does not take the lock pool below. MySQL is not on the world
-thread or the flush thread. The logging thread remains the only
-database holder, and it stays off this path.
+The memfd holds three copies of one image. `nbytes` is one copy.
+`front_offset` selects the published copy. Zero is the base. The
+world thread is the only writer, and it writes Back. The seqlock
+section stores `front_offset` and does not copy the map.
+`sequence` is odd across that store and even when the copy is
+stable. `read_index` advances only after that store. Communication
+copies while `sequence` is even and unchanged. It does not take
+the map rwlock. The rotate is
+`simulation/docs/architecture/simulation-daemon.md`.
+
+
+Persistence
+-----------
+
+`flush` is the file switch. `0`, and a missing key, does not start
+a flush thread and does not write. `1` does. The value `objects`
+is rejected. The world thread copies the cells and the entities
+into the selected ruleset's store buffer. Ruleset 6 writes STR6.
+Ruleset 5 writes STR5. The flush thread writes that buffer to
+`path.tmp`, fsyncs, and renames it over the map path. The
+affordance block, the cargo block, and the result records are not
+in the file. MySQL is not on the world thread or the flush thread.
+The logging thread remains the only database holder, and it stays
+off this path.
 
 A crash loses a change that has not been flushed. The last complete
-file is what the next start loads.
+file is what the next start loads. The thread is the simulation
+note above.
 
 
 Store push
