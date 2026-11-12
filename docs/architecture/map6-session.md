@@ -3,40 +3,35 @@
 Hand-off for a ruleset6 / MAP6 implementation session.
 Companion to docs/architecture/map6.md.
 
-## Already exists (do not redo)
+## Already in the code
 
-- Full snapshots and deltas (PROTO_VIEW_DELTA, PROTO_VIEW_MORE).
-- Version counters: sim_tick, generation, world_version, agent_version.
-- Resume-token on commands / RESULT / REJECT.
+- Full snapshots and deltas (`PROTO_VIEW_DELTA`, `PROTO_VIEW_MORE`).
+- Version counters: `sim_tick`, generation, `world_version`, `agent_version`.
+- Resume-token on commands, RESULT, and REJECT.
 - Capability-request path for agents.
 - Client can apply a matching delta or request full.
+- STR6, MAP6, and OBJ6 load, and the whole-world memfd image. Side max is 200. The test world is 200×200.
+- Communication extracts the centered 9×9 (`proto_view6_window`, 81 `proto_map6_cell` records). `PROTO_VIEW_MORE` stays set until the final frame.
+- A Ruleset 6 `OBJECT_REPLACE` outside the window is sent as `OBJECT_REMOVE`. An unknown replace on the client and the worker is an appearance.
+- The harvest loop runs on that window.
 
-## What MAP6 adds
+## Not built
 
-See docs/architecture/map6.md.
-
-- World 100×100.
-- Centered 9×9 snapshots (entity at local 4,4), chunked with PROTO_VIEW_MORE (MORE stays set until final frame).
-- Snapshot header: origin/offset, publisher tag, geometry id, per-cell generation watermark.
-- Server-side belief maps are the source of truth for what each observer has seen (paths under players/, agents/, families/). Communication threads write them. Client/agent local maps are caches only.
-- `flush` means persistence: off = RAM only after initial sim load; on = flush threads write belief maps (and sim).
-- Merge routine accepts a sequence of snapshots; single publisher is the degenerate case.
+- Server-side belief maps. The next cut is `communication/docs/architecture/map6.md` (`comm/players` and `comm/agents`). No program writes those files yet.
+- `flush` does not persist those files. World flush is `ruleset/docs/architecture/ruleset6.md`.
+- A merge of several publishers into one local map.
+- The message process and team machinery.
 
 ## Do not invent
 
-- Do not build the message-host or team machinery in this cut.
-- Do not change caste demux beyond ensuring `actor_id` can appear as a publisher tag. Family fields in STR, MAP, and OBJ stay until the MAP6 pass removes them.
+- Do not build the message process or team machinery in this cut.
+- Do not add a `families/` directory. `family_id` stays on the identity record and is written 0.
 - Do not treat client-side files as authoritative.
+- Do not publish the centered 9×9 from the ruleset. The ruleset publishes the whole world. Communication extracts the window.
 
-## Deliverables
+## Still open
 
-1. Snapshot header gains the four fields. Size asserts updated.
-2. Ruleset6 publishes the centered 9×9 and sets MORE correctly.
-3. Communication threads maintain and (when flush=on) persist per-observer belief maps.
-4. Agent and client each keep one sparse local map (cache) and one multi-publisher merge routine.
-5. On login, load server-side belief map when present and geometry matches.
-6. Existing harvest loop still completes on the new window.
+1. Belief-map load and flush, on the directories in `communication/docs/architecture/map6.md`.
+2. Agent and client sparse local maps, and a multi-publisher merge.
 
-## Order
-
-Protocol fields and ruleset6 snapshot builder first, then communication belief-map write path, then client/agent merge and cache.
+When that phase is built, choose one directory, then the communication write path, then the client and agent cache.
