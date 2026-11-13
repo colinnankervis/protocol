@@ -1,6 +1,6 @@
 # Ruleset 6 + STR6
 
-The live policy is `ruleset/docs/architecture/ruleset6.md`. Phase 1 (centered 9×9) is what communication sends now. Phase 2 and Phase 3 below are not yet built.
+The live policy is `ruleset/docs/architecture/ruleset6.md`. Phase 1 (centered 9×9) is what communication sends now. Phase 2 is the system-channel belief-map framing below. Phase 3 is not yet built.
 
 ## Store format
 
@@ -23,17 +23,17 @@ terrain_id 0 is reserved for belief maps and means “never observed.” World s
 
 Communication extracts a centered 9×9 (indices 0–8, actor at local (4,4)). Origin/offset may be negative. Cells outside the world are empty (terrain_id 0). Snapshots carry origin/offset, publisher tag, world_gen, and per-cell watermarks. Viewport-only consumption remains a supported mode.
 
-## Phase 2 — Local belief maps (not built)
+## Phase 2 — Local belief maps
 
-Communication owns one authoritative MAP6 belief map per player and per instantiated caste, inside the communication thread.
-Paths use the persisted display name and root_store_location:
-- comm/players/<display_name>/<mapname>.str
-- comm/agents/<stored-display-name>/<mapname>.str
+A per-account belief_map flag decides whether a belief map is allocated. Flag clear stays on the Phase 1 viewport path: no account frame and no system-channel bytes.
 
-On first connection the thread allocates an empty map (terrain_id 0). flush=on loads or writes the file; flush=off keeps it RAM-only.
-A per-account belief_map flag (historian) decides whether the map is allocated. Flag clear → viewport only.
-Initial load and refreshes are system-channel chunked snapshots/deltas (world_gen + highest watermark). Client and agent hold only caches and request them on demand.
-PROTO_VIEW_MAP is the client command that opens the scrollable map view.
+The system channel carries no actor_id. `PROTO_VIEW_ACCOUNT` (type 20, 8 bytes) is sent after HELLO only when the flag is set. `PROTO_VIEW_MAP_REQUEST` (type 21) asks for the image. `nbytes` 0 means the receiver has no base. Otherwise the request is `world_gen`, the highest watermark the receiver has applied, and `have_base`.
+
+The reply is a sequence of snapshot-style frames, `PROTO_VIEW_MAP_IMAGE` (type 22). Each frame is `proto_view_snapshot`, then `proto_view6_window` for that chunk’s origin, then that chunk’s cells and objects and the name table. `PROTO_VIEW_MORE` is set on every frame except the last. A delta, `PROTO_VIEW_MAP_DELTA` (type 23), names both `world_gen` and that highest watermark. A mismatch, a missing base, or an op list past `PROTO_DELTA_MAX` falls back to the chunked full snapshot.
+
+`PROTO_VIEW_MAP` (`0x100`) is the client presentation command that opens the scrollable map. It is not a frame type, not an action, and it is not on the wire.
+
+Paths and who writes the file are `communication/docs/architecture/map6.md`.
 
 ## Phase 3 — Message pub/sub (not built)
 
