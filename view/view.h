@@ -67,8 +67,23 @@ enum proto_view_type {
 	PROTO_VIEW_ROSTER = 16, /* comm -> worker; proto_view_roster */
 	PROTO_VIEW_TEXT = 17, /* comm -> that game master; proto_scan_text */
 	PROTO_VIEW_BUNDLE = 18, /* comm -> peer; proto_view_bundle, then entries */
-	PROTO_VIEW_COMMANDS = 19 /* worker -> comm; proto_view_commands, then entries */
+	PROTO_VIEW_COMMANDS = 19, /* worker -> comm; proto_view_commands, then entries */
+	/* System channel. None of these records carries an actor_id.
+	 * ACCOUNT is sent only when the belief-map flag is set.
+	 * MAP_REQUEST nbytes 0 asks for a full image.
+	 */
+	PROTO_VIEW_ACCOUNT = 20,
+	PROTO_VIEW_MAP_REQUEST = 21,
+	PROTO_VIEW_MAP_IMAGE = 22,
+	PROTO_VIEW_MAP_DELTA = 23
 };
+
+/* Presentation command. Not a proto_view_type, not an action id,
+ * never queued, and never named in a ruleset predicate list.
+ * The client opens its map view when this command is named.
+ * It is not on the wire.
+ */
+#define PROTO_VIEW_MAP 0x100u
 
 /* One cell readout. nbytes is the text length. Bytes past nbytes
  * are 0. seq is the applied command. The same struct is the
@@ -658,6 +673,63 @@ _Static_assert(offsetof(struct proto_gm_admin, key) == 44u, "gm key");
 _Static_assert(offsetof(struct proto_gm_admin, script) == 76u, "gm script");
 _Static_assert(sizeof(struct proto_gm_reply) == 520u, "gm reply");
 _Static_assert(offsetof(struct proto_gm_reply, text) == 8u, "gm text");
+
+/* Sent after HELLO when the account's belief-map flag is set.
+ * belief_map is 1. The reserved fields are 0. A clear flag omits
+ * the frame. This record has no actor_id.
+ */
+typedef struct proto_view_account {
+	uint8_t belief_map;
+	uint8_t reserved0;
+	uint16_t reserved1;
+	uint32_t reserved2;
+} proto_view_account;
+
+/* MAP_REQUEST payload when nbytes is the size of this struct.
+ * nbytes 0 is the same as have_base 0: the receiver has no image.
+ * watermark is the highest watermark the receiver has applied.
+ * have_base is 0 or 1. reserved is 0. There is no actor_id.
+ * A world_gen mismatch, have_base 0, or a missing image is
+ * answered with MAP_IMAGE chunks, not a delta.
+ */
+typedef struct proto_view_map_request {
+	uint64_t world_gen;
+	uint64_t watermark;
+	uint32_t have_base;
+	uint32_t reserved;
+} proto_view_map_request;
+
+/* MAP_DELTA header. The payload is this struct, then
+ * proto_view6_window, then op_count proto_delta_op records.
+ * A cell replace body is proto_map6_cell. world_gen is the
+ * image the ops belong to. base_watermark is the receiver's
+ * highest applied watermark; ops are strictly newer.
+ * PROTO_VIEW_MORE is clear on the single frame this header
+ * is used for. An op list that would pass PROTO_DELTA_MAX
+ * is sent as MAP_IMAGE chunks instead. This is not a
+ * resized proto_view_delta.
+ */
+typedef struct proto_view_map_delta {
+	uint64_t world_gen;
+	uint64_t base_watermark;
+	uint64_t generation;
+	uint32_t flags;
+	uint32_t op_count;
+	uint32_t ruleset_id;
+	uint32_t reserved;
+	uint64_t sim_tick;
+} proto_view_map_delta;
+
+_Static_assert(sizeof(struct proto_view_account) == 8u, "account frame");
+_Static_assert(sizeof(struct proto_view_map_request) == 24u, "map request");
+_Static_assert(offsetof(struct proto_view_map_request, watermark) == 8u,
+	       "map request watermark");
+_Static_assert(sizeof(struct proto_view_map_delta) == 48u, "map delta");
+_Static_assert(offsetof(struct proto_view_map_delta, world_gen) == 0u, "map delta world");
+_Static_assert(offsetof(struct proto_view_map_delta, base_watermark) == 8u,
+	       "map delta watermark");
+_Static_assert(PROTO_VIEW_MAP > (unsigned)PROTO_VIEW_MAP_DELTA, "map command");
+_Static_assert(PROTO_VIEW_MAP != PROTO_ACTION_SCAN, "map command is not scan");
 
 static inline int proto_gm_name_ok(const uint8_t *bytes, uint8_t len, size_t cap)
 {

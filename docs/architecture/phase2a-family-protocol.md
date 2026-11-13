@@ -18,7 +18,7 @@ Registration is `PROTO_VIEW_CASTE` (type 15, 8 bytes) after HELLO. Birth and dea
 
 ## No body at login
 
-A type 2 login does not `ENTER`. The session account is not a unit `actor_id`. `spawn_location` on the agent row does not place a body. The roster starts empty until a type 16 birth. Player login still `ENTER`s. Script login does not `ENTER`. `proto_comp_identity.family_id` stays 0. `caste_id` on that record is `caste.id`.
+A type 2 login does not `ENTER`. The session account is not a unit `actor_id`. The roster starts empty until a type 16 birth. Player login still `ENTER`s, with no spawn string. Script login does not `ENTER`. `proto_comp_identity.family_id` stays 0. `caste_id` on that record is `caste.id`.
 
 ## Open roster
 
