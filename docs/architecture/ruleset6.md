@@ -1,6 +1,6 @@
 # Ruleset 6 + STR6
 
-The live policy is `ruleset/docs/architecture/ruleset6.md`. Phase 1, the centered 9×9, is what communication sends now (`communication/docs/architecture/map6.md`). Phase 2 is that same communication note. Phase 3 below is not built. Its channel sentences are not copied elsewhere, so they stay in this note.
+The live policy is `ruleset/docs/architecture/ruleset6.md`. Phase 1 (centered 9×9) is what communication sends now. Phase 2 and Phase 3 below are not yet built.
 
 ## Store format
 
@@ -10,60 +10,42 @@ STR6 (magic STR6, version 1):
 
 MAP6 header (40 bytes) adds `world_gen` (constant world-instance identity).
 MAP6 cell is 24 bytes: x, y, terrain_id, flags, watermark (sim_tick of last write).
-
-OBJ6 header is 24 bytes: magic `OBJ6`, version 1, `entity_count` at offset 8, `generation` (`uint32`) at offset 12. The on-disk entity prefix is 12 bytes: `uint64 object_id`, `uint16 comp_count`, `uint16 reserved`. The C struct is `proto_obj5_entity`. `sizeof` that struct is not the stride, because the `uint64` adds tail padding. `PROTO_OBJ5_ENTITY_BYTES` is 12. Components follow with no gap. Each is `uint16 type`, `uint16 size`, then `size` payload bytes. Writers round `size` up to a multiple of 4 and zero the pad.
-
-- position (1): two `int32`, size 8
-- kind (2): `uint32 designation_id`, size 4
-- name (3): `uint16` length, then that many bytes, pad through `size`. Length is at most `PROTO_MAP5_NAME_MAX` (32)
-- quantity (4): `int32`, size 4
-- capacity (5): `int32`, size 4
-- inventory (6): `uint32` count, then that many `uint64` ids. Size is 4 plus 8 times the count
-- account (7): one `uint64`, size 8
-- vitals (8): four `uint8` (health, thirst, hunger, reserved), size 4
-- identity (9): 56 bytes. `kind`, `singleton`, `caste_len`, `caste_id`, `family_id`, `actor_id`, `caste[32]`
-
-What those records mean on a body is `ruleset/docs/architecture/ruleset6.md`.
+OBJ6 reuses the OBJ5 component model unchanged.
 
 terrain_id 0 is reserved for belief maps and means “never observed.” World stores never use it.
 
 ## Channels
 
-- System channel: caste-wide or login-wide resources that are not bound to any actor_id. The initial belief-map load (and any future caste-wide control) travels here.
-- Actor channel: per-entity traffic. Viewport snapshots, deltas, action results, and later per-body messages travel here, always tagged with the actor_id.
+- System channel: caste-wide or login-wide resources not bound to any actor_id. The initial belief-map load and later refresh requests travel here.
+- Actor channel: per-entity traffic. Viewport snapshots, deltas, and action results travel here, tagged with the actor_id.
 
-## Phase 1 — Viewport extraction
+## Phase 1 — Viewport extraction (built)
 
-World map grows (test size 200×200) and lives only in simulation.
-Communication extracts a centered 9×9 viewport (indices 0–8, actor at local (4,4)) from the published world image and places it in the existing per-actor bundle entry.
-Snapshots and deltas describe only that viewport and carry:
-- origin/offset (world coordinate of local (0,0); may be negative)
-- publisher tag (0 for a player; actor_id for an agent body)
-- world_gen
-- per-cell watermarks
+Communication extracts a centered 9×9 (indices 0–8, actor at local (4,4)). Origin/offset may be negative. Cells outside the world are empty (terrain_id 0). Snapshots carry origin/offset, publisher tag, world_gen, and per-cell watermarks. Viewport-only consumption remains a supported mode.
 
-Any viewport cell whose world coordinate lies outside the map is emitted empty (terrain_id 0). The map does not wrap.
-PROTO_VIEW_MORE is used for multi-chunk replies.
-A player client receives one viewport. An agent receives one viewport per `actor_id` it controls.
+## Phase 2 — Local belief maps (not built)
 
-## Phase 2 — Local belief maps
+Communication owns one authoritative MAP6 belief map per player and per instantiated caste, inside the communication thread.
+Paths use the persisted display name and root_store_location:
+- comm/players/<display_name>/<mapname>.str
+- comm/agents/<stored-display-name>/<mapname>.str
 
-Not built. Communication owns this cut. The directories and the load are `communication/docs/architecture/map6.md`: `comm/players` and `comm/agents`. This repository does not name another path.
+On first connection the thread allocates an empty map (terrain_id 0). flush=on loads or writes the file; flush=off keeps it RAM-only.
+A per-account belief_map flag (historian) decides whether the map is allocated. Flag clear → viewport only.
+Initial load and refreshes are system-channel chunked snapshots/deltas (world_gen + highest watermark). Client and agent hold only caches and request them on demand.
+PROTO_VIEW_MAP is the client command that opens the scrollable map view.
 
-## Phase 3 — Message process and shared belief map
+## Phase 3 — Message pub/sub (not built)
 
-New process in the message repository, sibling to simulation and communication, spawned by the master.
-Owns the shared team belief map.
-Membership (by login) is read at login; a change requires re-login.
-A type-2 agent login on a team places every instantiated caste under that login on the same team.
-When the login is on a team, belief-map responses come from the shared map and communication enqueues the viewport to the team queue after writing the local map.
-Message-service team thread is the sole writer of the shared map (same flush semantics).
-Message bus carries desires, reports, inspect traffic.
+The message process is a pure fan-out bus. It stores no map and writes no map state.
+When a login has the belief_map flag set and is a team member, its communication thread publishes each viewport after merging it locally. Other members’ communication threads receive the viewport and merge it into their own local belief maps.
+Accounts with the flag clear may still use the bus for non-map traffic (desires, inspect, team chat) but neither publish nor receive map updates.
+Leaving a team stops the subscription; the local belief map retains everything already merged.
 
 ## Persistence
 
-World flush is `ruleset/docs/architecture/ruleset6.md`. `0` is off, `1` is on, and `objects` is not accepted. The same switch is the intended flush for local belief maps and the shared team map once those phases exist. Off reads once and does not write. On flushes on write where there is a single writer.
+flush semantics are unchanged and apply to local belief maps. The message process performs no map I/O.
 
 ## Out of scope
 
-Designation-based expiry, hierarchical or multi-region maps, wrapping.
+Designation-based expiry, hierarchical maps, wrapping.
