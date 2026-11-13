@@ -32,7 +32,10 @@ enum proto_control_opcode {
 	 * so start, stop, and restart keep 10, 11, and 12. */
 	PROTO_CONTROL_START_AGENT = 10,
 	PROTO_CONTROL_STOP_AGENT = 11,
-	PROTO_CONTROL_RESTART_AGENT = 12
+	PROTO_CONTROL_RESTART_AGENT = 12,
+	/* Tells the message process to re-read team and team_member.
+	 * It does not stop the game. */
+	PROTO_CONTROL_RELOAD_TEAMS = 13
 };
 
 /* catalog_id is the core.catalog row PHP just wrote.
@@ -43,7 +46,8 @@ enum proto_control_opcode {
  * Create-agent and delete-agent put the agent name in config_name
  * and send the other name lengths as 0. Start-agent, stop-agent,
  * and restart-agent send the name lengths as 0. Wire values 8 and 9
- * are refused.
+ * are refused. reload-teams is 13. It asks the message process to
+ * re-read team tables and does not stop the game.
  * key is the shared secret, compared in full. It is not a
  * proto_token and it has no account id.
  * actor_user_id is the core.users id of the person who asked.

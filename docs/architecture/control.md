@@ -15,17 +15,21 @@ Opcodes
 -------
 
 `create`, `start`, `stop`, `restart`, `delete`, `create-agent`,
-`delete-agent`, `start-agent`, `stop-agent`, and `restart-agent`.
+`delete-agent`, `start-agent`, `stop-agent`, `restart-agent`,
+and `reload-teams`.
 These are the catalog opcode strings. On the wire they are
 `proto_control_opcode` in `control/control.h`: create 1, start 2,
 stop 3, restart 4, delete 5, create-agent 6, delete-agent 7,
-start-agent 10, stop-agent 11, restart-agent 12. `create-family`
-and `delete-family` are gone. Wire values 8 and 9 stay unused
-and are refused. The first five are application admin only.
-Create-agent and delete-agent may also be sent by a game master
-of that catalog id. They are the only owner opcodes.
+start-agent 10, stop-agent 11, restart-agent 12, reload-teams 13.
+`create-family` and `delete-family` are gone. Wire values 8 and 9
+stay unused and are refused. The first five are application admin
+only. Create-agent and delete-agent may also be sent by a game
+master of that catalog id. `reload-teams` may also be sent by
+that admin or that game master. It is a catalog opcode, not an
+agent opcode. It asks the message process to re-read team tables
+and does not stop the game or change catalog state.
 Start-agent, stop-agent, and restart-agent send the name lengths
-as 0.
+as 0. `reload-teams` sends them as 0 as well.
 The daemon re-checks the role in `core` and the catalog state
 before it acts. `actor_user_id` 0 is refused. A role that does not
 match clears `opcode` and does not mark the game failed.
@@ -57,11 +61,14 @@ config name, and host id. Create-agent and delete-agent put the
 agent name in `config_name` and send the other lengths as 0. The
 agent name has the same shape as the other names: a leading
 letter, then letters, digits, and underscore, at most 32 bytes.
-Start, stop, restart, and delete send every name length as 0. The
-master reads the game names from the catalog row. PHP inserts or
-updates the pending opcode and waits on status. PHP does not
-advance the row. Create-agent and delete-agent do not change
-catalog state. PHP learns those two by reading the agent row.
+Start, stop, restart, delete, and reload-teams send every name
+length as 0. The master reads the game names from the catalog
+row. PHP inserts or updates the pending opcode and waits on
+status. PHP does not advance the row. Create-agent and
+delete-agent do not change catalog state. PHP learns those two
+by reading the agent row. `reload-teams` does not change catalog
+state either. The master signals the message child and clears
+the opcode.
 
 This file is the constraint list. The record is `control/control.h`.
 
@@ -69,7 +76,7 @@ This file is the constraint list. The record is `control/control.h`.
 Not this region
 ---------------
 
-The simulation and communication pair share a control memfd. That
+Simulation and communication, two of the core_daemons, share a control memfd. Message does not. That
 region is `region/region.h`, described in
 `docs/architecture/control-region.md`. It is not a `CTL1` frame
 and it is not `control/control.h`.

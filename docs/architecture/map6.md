@@ -16,7 +16,7 @@ A lone player or a singleton agent is one publisher. The same window can name an
 
 Built. Communication writes one local belief map per login. The flag, the file, and the merge are `communication/docs/architecture/map6.md`. The client and the agent receive image bytes and never a path. There is no `families/` directory.
 
-Team fan-out is not built. It is `message/docs/architecture/team-maps.md`. The message process stores no map.
+Team fan-out of viewports is built. It is `message/docs/architecture/team-maps.md`. The message process stores no map.
 
 `family_id` is still on the identity record and is written 0. It is not a family, and this cut does not remove the field. Do not strip it in a Ruleset 5 edit.
 
@@ -30,7 +30,7 @@ A delta still names base_world_version. It applies only inside the geometry the 
 
 ## Out of scope for this cut
 
-- Message-host process, team tables, desire/intent routing.
+- Desire and intent routing. Team viewport fan-out is `message/docs/architecture/team-maps.md`.
 - Designation-based expiry of remembered objects (future; per-cell watermark supplies the data).
 - Map hierarchy and simulation subdivisions.
 - Geometry changes other than the header id (hex, spherical, etc. appear as distinct maps).

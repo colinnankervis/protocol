@@ -18,16 +18,15 @@ Companion to docs/architecture/map6.md.
 
 ## Not built
 
-- A teammate viewport merged into that local belief map. The fan-out is `message/docs/architecture/team-maps.md`. The message process stores no map.
-- The message process and team machinery.
+- Desires, inspect, and team chat on the message bus. Viewport fan-out is `message/docs/architecture/team-maps.md`. The message process stores no map.
 
 ## Do not invent
 
-- Do not build the message process or team machinery in this cut.
+- Do not put a map store in the message process. It fans a viewport out. Communication merges it.
 - Do not add a `families/` directory. `family_id` stays on the identity record and is written 0.
 - Do not treat client-side files as authoritative.
 - Do not publish the centered 9×9 from the ruleset. The ruleset publishes the whole world. Communication extracts the window.
 
 ## Still open
 
-1. Team fan-out. The message process is not built.
+1. Desires, inspect, and team chat. Viewport fan-out is built. The message process stores no map.

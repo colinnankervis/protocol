@@ -35,17 +35,19 @@ The reply is a sequence of snapshot-style frames, `PROTO_VIEW_MAP_IMAGE` (type 2
 
 Paths and who writes the file are `communication/docs/architecture/map6.md`.
 
-## Phase 3 — Viewport fan-out (not built)
+## Phase 3 — Viewport fan-out (built)
 
-The message process is a pure fan-out bus and the third sibling of simulation and communication (the triple). It stores no map and writes no map state.
+The message process is a pure fan-out bus and the third sibling of simulation and communication when the master's role is `core_daemons=yes`. That role starts the three together. It stores no map and writes no map state.
 
 Two rings exist per game (not per team), created by the master and shared by all teams:
 - comm → message
 - message → comm
 
-Slot header carries team_id, type, and length. The message process demultiplexes on team_id and delivers a copy only to the other members of that team. Unreachable subscriber is dropped.
+One router thread in the message process owns both rings. Communication has one bus thread. There is no per-team ring.
 
-When a login has the belief_map flag set and is a team member, its communication thread publishes each viewport (after local merge) onto the bus. Other members’ communication threads receive the viewport and merge it into their own local belief maps. Simulation may also post 9×9 viewports for broadcast.
+The slot header is length, type, team_id, and a reserved word. The message process demultiplexes on team_id and delivers a copy only to the other members of that team. The payload begins with `proto_msg_route`. That prefix is ring routing. After it, the bytes are the existing 9×9: the window, 81 cells, the objects, and the compact names. Unreachable subscriber is dropped.
+
+When a login has the belief_map flag set and is a team member, its communication thread publishes each viewport (after local merge) onto the bus. Other members’ communication threads receive the viewport and merge it into their own local belief maps. Simulation does not post on these rings.
 
 Accounts with the flag clear ignore map traffic.
 Leaving a team (or team deletion) stops the subscription; the local belief map retains everything already merged. A live session whose team vanishes is forced to disconnect.

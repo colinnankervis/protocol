@@ -10,7 +10,7 @@ This file is the other region.
 Allocation
 ----------
 
-After the game config is resolved and before either child is spawned,
+After the game config is resolved and before the core_daemons are spawned,
 the master creates anonymous `O_CLOEXEC` memfds. One is the control
 region. One more exists for each map the config names, in that order.
 The master reads the map list far enough to open those descriptors.
@@ -22,7 +22,7 @@ descriptors.
 
 The control memfd is fd 4. The master creates it at
 `sizeof(struct proto_control_region)` bytes. Map memfds start at
-fd 5. The master holds the descriptors until both children have
+fd 5. The master holds the descriptors until the core_daemons have
 been reaped, then closes them. The last close drops the pages. A
 name in the filesystem is not used. The master does not take the
 locks.
@@ -33,8 +33,8 @@ control region, and only then publishes ready. The communication
 daemon maps the published size after it sees ready.
 
 The maps named in the config are already descriptors at spawn.
-The children do not connect to each other. A map that appears
-after ready is a later version of this region.
+Simulation and communication do not connect to each other. A map
+that appears after ready is a later version of this region.
 
 
 Mapping
@@ -51,9 +51,10 @@ control memfd read-write. It acquire-loads the ready word and starts
 no connection thread before that word is visible. It does not
 initialize the locks.
 
-If the simulation exits before ready, the master stops the
-communication daemon, reaps both, closes the descriptors, and
-discards the region. A later attempt gets new descriptors.
+If any of the core_daemons exits, including when simulation exits
+before ready, the master stops the others, reaps all three, closes
+the descriptors, and discards the region. A later attempt gets new
+descriptors.
 
 
 Contents
@@ -210,7 +211,7 @@ Store push
 
 The map manager is a thread inside the simulation. It pushes a
 finished cache image to the store and clears `PROTO_MAP_DIRTY`.
-The thread is not a separate process. The pair reaches
+The thread is not a separate process. The core_daemons reach
 ready without it.
 
 `lock/lock.h` is the claim table for that push. The pool is a fixed
@@ -234,7 +235,7 @@ Rejected
 - [rejected] A lock process or a map process. The master does not
   spawn either one.
 - [rejected] System V semaphores, or named POSIX semaphores, as the
-  pair's locks. The locks in `region.h` are pthread objects in the
+  core_daemons locks. The locks in `region.h` are pthread objects in the
   mapping.
 - [rejected] A shared claim as the communication daemon's read of
   the cache.
@@ -247,7 +248,7 @@ Open
   passes one of them: the listener is fd 6, so the map memfd is
   fd 5.
 - The map thread and the claim pool are specified. They are not
-  required for a pair to become ready, and the claim pool is not
+  required for core_daemons to become ready, and the claim pool is not
   in `region.h`.
 - A map that appears after ready is not part of this version.
   `map_count` and the sizes stay as they were at publish.

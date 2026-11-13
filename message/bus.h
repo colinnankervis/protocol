@@ -1,0 +1,171 @@
+/* Two SPSC rings per game. The master creates one memfd for each
+ * direction and passes both to communication and to message.
+ *
+ * Communication's bus thread is the only producer of comm → message
+ * and the only consumer of message → comm. Message's router thread
+ * is the other end. Session threads do not map these rings.
+ *
+ * A slot is a 16-byte header and then a payload. length is the
+ * payload size and does not include the header. type 1 is a
+ * viewport. team_id selects the member list. reserved is 0.
+ *
+ * The viewport payload begins with proto_msg_route and then
+ * nobj proto_map_object records and nobj proto_msg_name records.
+ * The cells are the published 9×9. The route names the destination
+ * login. It is not a view frame.
+ */
+
+#ifndef PROTOCOL_MESSAGE_BUS_H
+#define PROTOCOL_MESSAGE_BUS_H
+
+#include "view/view.h"
+
+#include <stdatomic.h>
+#include <stddef.h>
+#include <string.h>
+
+#define PROTO_MSG_MAGIC PROTO_FOURCC('M', 'S', 'G', '1')
+#define PROTO_MSG_VERSION 1u
+#define PROTO_MSG_SLOTS 256u
+#define PROTO_MSG_SLOT 16384u
+#define PROTO_MSG_HEAD 64u
+#define PROTO_MSG_TYPE_VIEWPORT 1u
+
+#define PROTO_MSG_BYTES                                                        \
+	(PROTO_MSG_HEAD + (size_t)PROTO_MSG_SLOTS * (size_t)PROTO_MSG_SLOT)
+
+typedef struct proto_msg_ring {
+	uint32_t magic;
+	uint32_t version;
+	uint32_t slot_count;
+	uint32_t slot_bytes;
+	uint32_t post;
+	uint32_t pull;
+	uint32_t reserved0;
+	uint32_t reserved1;
+} proto_msg_ring;
+
+typedef struct proto_msg_slot {
+	uint32_t length;
+	uint32_t type;
+	uint32_t team_id;
+	uint32_t reserved;
+} proto_msg_slot;
+
+/* dest_type and source_type are team_member.login_type.
+ * dest_id and source_id are login_id. source_slot is the
+ * publishing communication session. nobj is the object count
+ * that follows the cells. generation and sim_tick are the
+ * published counters belief_merge stores.
+ */
+typedef struct proto_msg_route {
+	uint32_t dest_type;
+	uint32_t source_slot;
+	uint64_t dest_id;
+	uint64_t source_id;
+	uint32_t source_type;
+	uint32_t nobj;
+	uint64_t generation;
+	uint64_t sim_tick;
+	struct proto_view6_window win;
+	struct proto_map6_cell cells[PROTO_VIEW6_CELLS];
+} proto_msg_route;
+
+typedef struct proto_msg_name {
+	uint16_t name_len;
+	uint16_t reserved;
+	char name[PROTO_MAP5_NAME_MAX];
+} proto_msg_name;
+
+_Static_assert(sizeof(struct proto_msg_ring) <= PROTO_MSG_HEAD, "msg ring head");
+_Static_assert(sizeof(struct proto_msg_slot) == 16u, "msg slot header");
+_Static_assert(sizeof(struct proto_msg_name) == 36u, "msg name");
+_Static_assert(offsetof(struct proto_msg_ring, post) == 16u, "msg post");
+_Static_assert(offsetof(struct proto_msg_slot, team_id) == 8u, "msg team");
+
+static inline uint32_t proto_msg_load(const uint32_t *word)
+{
+	return atomic_load_explicit((const _Atomic uint32_t *)word, memory_order_acquire);
+}
+
+static inline void proto_msg_store(uint32_t *word, uint32_t value)
+{
+	atomic_store_explicit((_Atomic uint32_t *)word, value, memory_order_release);
+}
+
+static inline unsigned char *proto_msg_slot_at(void *ring, uint32_t index)
+{
+	return (unsigned char *)ring + PROTO_MSG_HEAD +
+	       (size_t)(index % PROTO_MSG_SLOTS) * PROTO_MSG_SLOT;
+}
+
+/* 0 posted. -1 the ring is full or the payload does not fit.
+ * Does not block. The caller drops a refusal.
+ */
+static inline int proto_msg_post(void *ring, uint32_t type, uint32_t team_id,
+				 const void *payload, uint32_t length)
+{
+	struct proto_msg_ring *head = ring;
+	uint32_t post;
+	uint32_t pull;
+	struct proto_msg_slot slot;
+	unsigned char *dst;
+
+	if (ring == NULL || (payload == NULL && length != 0))
+		return -1;
+	if (length > PROTO_MSG_SLOT - sizeof slot)
+		return -1;
+	post = atomic_load_explicit((_Atomic uint32_t *)&head->post, memory_order_relaxed);
+	pull = proto_msg_load(&head->pull);
+	if (post - pull >= PROTO_MSG_SLOTS)
+		return -1;
+	dst = proto_msg_slot_at(ring, post);
+	memset(&slot, 0, sizeof slot);
+	slot.length = length;
+	slot.type = type;
+	slot.team_id = team_id;
+	memcpy(dst, &slot, sizeof slot);
+	if (length != 0)
+		memcpy(dst + sizeof slot, payload, length);
+	if (sizeof slot + (size_t)length < PROTO_MSG_SLOT)
+		memset(dst + sizeof slot + length, 0,
+		       PROTO_MSG_SLOT - sizeof slot - (size_t)length);
+	proto_msg_store(&head->post, post + 1u);
+	return 0;
+}
+
+/* 1 copied a slot. 0 the ring is empty. -1 the arguments are unusable.
+ * out_n is the payload capacity. *length is the payload size.
+ */
+static inline int proto_msg_pull(void *ring, uint32_t *type, uint32_t *team_id,
+				 void *out, uint32_t out_n, uint32_t *length)
+{
+	struct proto_msg_ring *head = ring;
+	uint32_t post;
+	uint32_t pull;
+	struct proto_msg_slot slot;
+	unsigned char *src;
+
+	if (ring == NULL || type == NULL || team_id == NULL || length == NULL)
+		return -1;
+	pull = atomic_load_explicit((_Atomic uint32_t *)&head->pull, memory_order_relaxed);
+	post = proto_msg_load(&head->post);
+	if (pull == post)
+		return 0;
+	src = proto_msg_slot_at(ring, pull);
+	memcpy(&slot, src, sizeof slot);
+	if (slot.reserved == 0 && slot.length <= PROTO_MSG_SLOT - sizeof slot &&
+	    slot.length <= out_n && (slot.length == 0 || out != NULL)) {
+		if (slot.length != 0)
+			memcpy(out, src + sizeof slot, slot.length);
+		*type = slot.type;
+		*team_id = slot.team_id;
+		*length = slot.length;
+		proto_msg_store(&head->pull, pull + 1u);
+		return 1;
+	}
+	proto_msg_store(&head->pull, pull + 1u);
+	return -1;
+}
+
+#endif
