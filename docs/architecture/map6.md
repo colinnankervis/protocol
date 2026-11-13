@@ -12,17 +12,17 @@ The wire snapshot is not that image. After `proto_view_snapshot` comes `proto_vi
 
 A lone player or a singleton agent is one publisher. The same window can name another publisher later. That merge is not built.
 
-## Belief maps (later)
+## Belief maps
 
-Not built. No program writes these files. The next cut is `communication/docs/architecture/map6.md`: one map per player and per instantiated caste, under `comm/players` and `comm/agents`. There is no `families/` directory.
+Built. Communication writes one local belief map per login. The flag, the file, and the merge are `communication/docs/architecture/map6.md`. The client and the agent receive image bytes and never a path. There is no `families/` directory.
 
-Team maps are `message/docs/architecture/team-maps.md`.
+Team fan-out is not built. It is `message/docs/architecture/team-maps.md`. The message process stores no map.
 
 `family_id` is still on the identity record and is written 0. It is not a family, and this cut does not remove the field. Do not strip it in a Ruleset 5 edit.
 
 ## Persistence (`flush`)
 
-World flush is `ruleset/docs/architecture/ruleset6.md`. `0` is off, `1` is on, and `objects` is not accepted. Off reads the store once. On writes that store from the simulation flush thread. Belief-map files are not written. When that later phase exists, the same switch is the intended flush for those files. Off would keep them in RAM. On would write them where there is a single writer.
+World flush is `ruleset/docs/architecture/ruleset6.md`. `0` is off, `1` is on, and `objects` is not accepted. Off reads the store once. On writes that store from the simulation flush thread. Belief-map flush is `communication/docs/architecture/map6.md`. `flush=on` writes that login's file. `flush=off`, or a missing key, keeps the image in RAM. Communication is the only writer. The message process performs no map I/O.
 
 ## Deltas
 

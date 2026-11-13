@@ -14,12 +14,11 @@ Companion to docs/architecture/map6.md.
 - Communication extracts the centered 9×9 (`proto_view6_window`, 81 `proto_map6_cell` records). `PROTO_VIEW_MORE` stays set until the final frame.
 - A Ruleset 6 `OBJECT_REPLACE` outside the window is sent as `OBJECT_REMOVE`. An unknown replace on the client and the worker is an appearance.
 - The harvest loop runs on that window.
+- One local belief map per login. Communication writes the file. The flag, the path, and the flush are `communication/docs/architecture/map6.md`. The client and the agent hold the image in memory and never a path.
 
 ## Not built
 
-- Server-side belief maps. The next cut is `communication/docs/architecture/map6.md` (`comm/players` and `comm/agents`). No program writes those files yet.
-- `flush` does not persist those files. World flush is `ruleset/docs/architecture/ruleset6.md`.
-- A merge of several publishers into one local map.
+- A teammate viewport merged into that local belief map. The fan-out is `message/docs/architecture/team-maps.md`. The message process stores no map.
 - The message process and team machinery.
 
 ## Do not invent
@@ -31,7 +30,4 @@ Companion to docs/architecture/map6.md.
 
 ## Still open
 
-1. Belief-map load and flush, on the directories in `communication/docs/architecture/map6.md`.
-2. Agent and client sparse local maps, and a multi-publisher merge.
-
-When that phase is built, choose one directory, then the communication write path, then the client and agent cache.
+1. Team fan-out. The message process is not built.
