@@ -1,6 +1,6 @@
 # Ruleset 6 + STR6
 
-The live policy is `ruleset/docs/architecture/ruleset6.md`. Phase 1 (centered 9×9) is what communication sends now. Phase 2 is the system-channel belief-map framing below. Phase 3 is not yet built.
+The live policy is `ruleset/docs/architecture/ruleset6.md`. Phase 1 (centered 9×9) is what communication sends now. Phase 2 is the system-channel belief-map framing below. Phase 3 is the viewport fan-out below.
 
 ## Store format
 
@@ -23,7 +23,7 @@ terrain_id 0 is reserved for belief maps and means “never observed.” World s
 
 Communication extracts a centered 9×9 (indices 0–8, actor at local (4,4)). Origin/offset may be negative. Cells outside the world are empty (terrain_id 0). Snapshots carry origin/offset, publisher tag, world_gen, and per-cell watermarks. Viewport-only consumption remains a supported mode.
 
-## Phase 2 — Local belief maps
+## Phase 2 — Local belief maps (built)
 
 A per-account belief_map flag decides whether a belief map is allocated. Flag clear stays on the Phase 1 viewport path: no account frame and no system-channel bytes.
 
@@ -35,12 +35,24 @@ The reply is a sequence of snapshot-style frames, `PROTO_VIEW_MAP_IMAGE` (type 2
 
 Paths and who writes the file are `communication/docs/architecture/map6.md`.
 
-## Phase 3 — Message pub/sub (not built)
+## Phase 3 — Viewport fan-out (not built)
 
-The message process is a pure fan-out bus. It stores no map and writes no map state.
-When a login has the belief_map flag set and is a team member, its communication thread publishes each viewport after merging it locally. Other members’ communication threads receive the viewport and merge it into their own local belief maps.
-Accounts with the flag clear may still use the bus for non-map traffic (desires, inspect, team chat) but neither publish nor receive map updates.
-Leaving a team stops the subscription; the local belief map retains everything already merged.
+The message process is a pure fan-out bus and the third sibling of simulation and communication (the triple). It stores no map and writes no map state.
+
+Two rings exist per game (not per team), created by the master and shared by all teams:
+- comm → message
+- message → comm
+
+Slot header carries team_id, type, and length. The message process demultiplexes on team_id and delivers a copy only to the other members of that team. Unreachable subscriber is dropped.
+
+When a login has the belief_map flag set and is a team member, its communication thread publishes each viewport (after local merge) onto the bus. Other members’ communication threads receive the viewport and merge it into their own local belief maps. Simulation may also post 9×9 viewports for broadcast.
+
+Accounts with the flag clear ignore map traffic.
+Leaving a team (or team deletion) stops the subscription; the local belief map retains everything already merged. A live session whose team vanishes is forced to disconnect.
+
+A login may belong to at most one team.
+
+Desires, inspect, and chat are a later cut.
 
 ## Persistence
 
@@ -48,4 +60,4 @@ flush semantics are unchanged and apply to local belief maps. The message proces
 
 ## Out of scope
 
-Designation-based expiry, hierarchical maps, wrapping.
+Designation-based expiry, hierarchical maps, wrapping, desires/inspect/chat.
