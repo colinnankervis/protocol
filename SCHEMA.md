@@ -20,6 +20,7 @@ written to match these fields, for both SQLite and MySQL.
 | `view/` | comm sends the stream; the client or agent/run sends commands | text, gui, the small agent client, agent/run |
 | `control/` | PHP, on the master listener | the master daemon |
 | `login/` | the client or an agent thread, on the communication port | the communication daemon |
+| `message/` | communication's bus thread posts a viewport; message copies it to the other members | communication's bus thread pulls the copy |
 
 `region/` is the control memfd, `region/region.h`. The simulation
 initializes it and publishes ready. The communication daemon reads
