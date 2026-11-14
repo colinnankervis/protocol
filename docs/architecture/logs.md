@@ -29,22 +29,15 @@ shifted account id used on the wire is not stored in this column.
 Simulation log
 --------------
 
-The high-level operator log is `simulation_log` in the game
-database. It is always written. A row carries `sim_tick`,
-`world_version`, `event_kind`, an optional `actor_user_id`,
-`action`, an optional `target`, and `outcome`. Kinds cover world
-start and stop, session start and stop, season, battle, and first
-contact, coarse entity create, destroy, and release, and the
-trace-control rows. The simulation logging thread is the writer.
-
-`simulation_trace` is the debug extract. It is written while the
-game config key `simulation_trace` is on and the row passes the
-game-master filter. A row carries `sim_tick`, `world_version`,
-`event_kind`, optional actor, target, action, and entity ids,
-optional old and new values, `detail`, `log_rank`, and
-`created_at`. Order by `sim_tick`, then `id`. `created_at` is
-wall-clock. The view protocol is how an agent observes the world.
-These tables are records only.
+`simulation_log` is the history the agent scan reads. It is
+always written. Ranks 1 and 2 land there. `simulation_trace` is
+the debug extract. It is written while the game config key
+`simulation_trace` is on and the row passes the game-master
+filter. The two tables share one row. The simulation logging
+thread is the writer. Order by `sim_tick`, then `id`.
+`created_at` is wall-clock. The view protocol is how an agent
+observes the world. These tables are records only. Column lists
+are in schema.md in the historian repository.
 
 Agent log
 ---------
