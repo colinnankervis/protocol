@@ -75,7 +75,11 @@ enum proto_view_type {
 	PROTO_VIEW_ACCOUNT = 20,
 	PROTO_VIEW_MAP_REQUEST = 21,
 	PROTO_VIEW_MAP_IMAGE = 22,
-	PROTO_VIEW_MAP_DELTA = 23
+	PROTO_VIEW_MAP_DELTA = 23,
+	/* Spoken line. Not an action and never queued. The payload is
+	 * proto_chat and then text_len bytes. Scope stays with the client.
+	 */
+	PROTO_VIEW_CHAT = 24
 };
 
 /* Presentation command. Not a proto_view_type, not an action id,
@@ -206,6 +210,35 @@ _Static_assert(offsetof(struct proto_view_command_entry, header) == 8u,
  */
 #define PROTO_SAY_MAX 80u
 #define PROTO_SAY_NAME_MAX 20u
+
+/* Spoken line on the client socket and on the message ring.
+ * scope is team, world, or whisper. target is the whisper
+ * account, otherwise 0. name is the sender display name.
+ * target_name is the whisper display name, otherwise empty.
+ * Counted name bytes are a letter, then letters, digits, or
+ * '_'. Bytes past each length are 0. text_len bytes follow
+ * this record and are not padded. text_len is 1..PROTO_CHAT_MAX.
+ * Each text byte is printable ASCII. reserved0, reserved1, and
+ * reserved2 are 0. The record is 96 bytes. This is not an action.
+ */
+#define PROTO_CHAT_TEAM 1u
+#define PROTO_CHAT_WORLD 2u
+#define PROTO_CHAT_WHISPER 3u
+#define PROTO_CHAT_MAX PROTO_SAY_MAX
+
+typedef struct proto_chat {
+	uint64_t from_account;
+	uint8_t scope;
+	uint8_t name_len;
+	uint8_t target_len;
+	uint8_t reserved0[5];
+	uint64_t target;
+	uint16_t text_len;
+	uint16_t reserved1;
+	uint32_t reserved2;
+	char name[PROTO_USERNAME_MAX];
+	char target_name[PROTO_USERNAME_MAX];
+} proto_chat;
 
 /* Gameplay outcome of one applied action. REJECT stays the
  * admission failure (bad token, flood, full queue) that happens
@@ -588,10 +621,9 @@ _Static_assert(sizeof(struct proto_view_cargo_item) == 24u, "view cargo item");
 _Static_assert(offsetof(struct proto_view_cargo_item, name_len) == 16u, "view cargo name");
 _Static_assert(offsetof(struct proto_view_cargo_item, reserved1) == 20u, "view cargo pad");
 _Static_assert(offsetof(struct proto_view_snapshot, sim_tick) == 32u, "sim_tick");
-/* PROTO_VIEW_SAY payload. account_id is the speaker. The client
- * sends 0. text holds text_len printable bytes and zero fill.
- * name holds name_len username bytes and zero fill. The record
- * is a multiple of 8.
+/* PROTO_VIEW_SAY payload. account_id, text_len, name_len, 80 text
+ * bytes, and 20 name bytes. sizeof is 112. Communication does not
+ * accept this frame. A spoken line is PROTO_VIEW_CHAT.
  */
 typedef struct proto_view_say {
 	uint64_t account_id;
@@ -617,6 +649,12 @@ _Static_assert(sizeof(struct proto_view_result) == sizeof(struct proto_map5_resu
 _Static_assert(sizeof(struct proto_view_say) == 112u, "say record");
 _Static_assert(offsetof(struct proto_view_say, text) == 12u, "say text");
 _Static_assert(offsetof(struct proto_view_say, name) == 92u, "say name");
+_Static_assert(sizeof(struct proto_chat) == 96u, "chat record");
+_Static_assert(offsetof(struct proto_chat, scope) == 8u, "chat scope");
+_Static_assert(offsetof(struct proto_chat, target) == 16u, "chat target");
+_Static_assert(offsetof(struct proto_chat, text_len) == 24u, "chat text");
+_Static_assert(offsetof(struct proto_chat, name) == 32u, "chat name");
+_Static_assert(offsetof(struct proto_chat, target_name) == 64u, "chat target name");
 _Static_assert(offsetof(struct proto_view_result, result_code) ==
 		       offsetof(struct proto_map5_result, result_code),
 	       "result code offset");

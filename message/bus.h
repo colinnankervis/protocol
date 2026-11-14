@@ -7,7 +7,8 @@
  *
  * A slot is a 16-byte header and then a payload. length is the
  * payload size and does not include the header. type 1 is a
- * viewport. team_id selects the member list. reserved is 0.
+ * viewport. type 2 is chat. team_id selects the member list for a
+ * viewport. reserved is 0.
  *
  * The viewport payload begins with proto_msg_route and then
  * nobj proto_map_object records and nobj proto_msg_name records.
@@ -30,6 +31,7 @@
 #define PROTO_MSG_SLOT 16384u
 #define PROTO_MSG_HEAD 64u
 #define PROTO_MSG_TYPE_VIEWPORT 1u
+#define PROTO_MSG_TYPE_CHAT 2u
 
 #define PROTO_MSG_BYTES                                                        \
 	(PROTO_MSG_HEAD + (size_t)PROTO_MSG_SLOTS * (size_t)PROTO_MSG_SLOT)
@@ -77,9 +79,21 @@ typedef struct proto_msg_name {
 	char name[PROTO_MAP5_NAME_MAX];
 } proto_msg_name;
 
+/* Message writes this in front of the chat record on the copy it
+ * posts back. dest_type 0 and dest_id 0 address every bound session.
+ * The chat record and its text follow, unchanged.
+ */
+typedef struct proto_msg_chat_dest {
+	uint32_t dest_type;
+	uint32_t reserved;
+	uint64_t dest_id;
+} proto_msg_chat_dest;
+
 _Static_assert(sizeof(struct proto_msg_ring) <= PROTO_MSG_HEAD, "msg ring head");
 _Static_assert(sizeof(struct proto_msg_slot) == 16u, "msg slot header");
 _Static_assert(sizeof(struct proto_msg_name) == 36u, "msg name");
+_Static_assert(sizeof(struct proto_msg_chat_dest) == 16u, "chat dest");
+_Static_assert(offsetof(struct proto_msg_chat_dest, dest_id) == 8u, "chat dest id");
 _Static_assert(offsetof(struct proto_msg_ring, post) == 16u, "msg post");
 _Static_assert(offsetof(struct proto_msg_slot, team_id) == 8u, "msg team");
 
