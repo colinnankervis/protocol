@@ -175,7 +175,13 @@ typedef struct proto_map_cell {
  * vital may be 0 while the mark is 1. actor_id is the login
  * account for a player and the unit actor id for a caste unit.
  * caste_id is caste.id, or 0 when the body is not a caste unit.
+ * flags bit 0 is PROTO_OBJECT_TAKES_ONE. A hall sets it when the
+ * hall will take one more quantity-1 item. Other objects leave it 0.
  */
+enum proto_object_flags {
+	PROTO_OBJECT_TAKES_ONE = 1u
+};
+
 typedef struct proto_map_object {
 	uint64_t object_id;
 	int32_t x;

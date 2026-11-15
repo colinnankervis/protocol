@@ -7,7 +7,9 @@
  *
  * A slot is a 16-byte header and then a payload. length is the
  * payload size and does not include the header. type 1 is a
- * viewport. type 2 is chat. team_id selects the member list for a
+ * viewport. type 2 is chat. type 3 is a desire and type 4 is an
+ * inspect. Those two payloads are proto_msg_chat_dest and then the
+ * public record, unchanged. team_id selects the member list for a
  * viewport. reserved is 0.
  *
  * The viewport payload begins with proto_msg_route and then
@@ -32,6 +34,8 @@
 #define PROTO_MSG_HEAD 64u
 #define PROTO_MSG_TYPE_VIEWPORT 1u
 #define PROTO_MSG_TYPE_CHAT 2u
+#define PROTO_MSG_TYPE_DESIRE 3u
+#define PROTO_MSG_TYPE_INSPECT 4u
 
 #define PROTO_MSG_BYTES                                                        \
 	(PROTO_MSG_HEAD + (size_t)PROTO_MSG_SLOTS * (size_t)PROTO_MSG_SLOT)
@@ -80,8 +84,9 @@ typedef struct proto_msg_name {
 } proto_msg_name;
 
 /* Message writes this in front of the chat record on the copy it
- * posts back. dest_type 0 and dest_id 0 address every bound session.
- * The chat record and its text follow, unchanged.
+ * posts back. dest_type 0 and dest_id 0 address every bound player
+ * session. A caste socket is not a chat destination. The chat record
+ * and its text follow, unchanged.
  */
 typedef struct proto_msg_chat_dest {
 	uint32_t dest_type;

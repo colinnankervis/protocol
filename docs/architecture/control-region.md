@@ -95,7 +95,7 @@ The region is 675064 bytes.
   applies that ENTER. It is not a queue slot. Session 0's queue is
   therefore at region offset 800. The slot layout is `queue/queue.h`. The
   communication thread that owns the session is the only writer of
-  that queue. The simulation world thread is the only reader. The
+  that queue. Action 22 (`PROTO_ACTION_CLAIM`) is posted there when a caste socket registers, and a peer that sends it is refused. The simulation world thread is the only reader. The
   rules are `view-context.md`. Both take that session's `mu`.
   Enqueue signals `data`. The world thread does not wait on `data`.
   `space` wakes the writer, which waits until `read_index` has
