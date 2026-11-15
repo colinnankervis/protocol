@@ -34,9 +34,11 @@ A socket message is a `proto_frame` (`common.h`) with magic `PROTO_VIEW_MAGIC` (
 - `PROTO_VIEW_ROSTER` 16
 - `PROTO_VIEW_TEXT` 17
 
+`PROTO_VIEW_DESIRE` is 25 and `PROTO_VIEW_INSPECT` is 26. The byte cursor is `docs/architecture/desire-inspect.md`.
+
 `proto_view_hello` is 104 bytes. `token` is 56. `game_id` is at offset 56. `name_len` is at 64, `name` is 32 bytes at 68, and `name_tail` is at 100. `name_len` is 0..32. Bytes past it are zero. The fill is `login.md`.
 
-`proto_map_object` is 40 bytes. `flags` stays at offset 20. `agent_mark` is at 24. `health`, `thirst`, and `hunger` follow it. `actor_id` is at 32. `agent_mark` 0 means those four fields are absent and are zero. `agent_mark` 1 means the body has `PROTO_COMP_VITALS` and `PROTO_COMP_IDENTITY`. Deer, halls, and items use mark 0. `PROTO_RESULT_RELEASED` is 8.
+`proto_map_object` is 40 bytes. `flags` stays at offset 20. Bit 0 of that word is `PROTO_OBJECT_TAKES_ONE`, set on a hall that will take one more quantity-1 item. `agent_mark` is at 24. `health`, `thirst`, and `hunger` follow it. `actor_id` is at 32. `agent_mark` 0 means those four fields are absent and are zero. `agent_mark` 1 means the body has `PROTO_COMP_VITALS` and `PROTO_COMP_IDENTITY`. Deer, halls, and items use mark 0. `PROTO_RESULT_RELEASED` is 8.
 
 `proto_view_flags`
 

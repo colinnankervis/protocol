@@ -79,7 +79,12 @@ enum proto_view_type {
 	/* Spoken line. Not an action and never queued. The payload is
 	 * proto_chat and then text_len bytes. Scope stays with the client.
 	 */
-	PROTO_VIEW_CHAT = 24
+	PROTO_VIEW_CHAT = 24,
+	/* Desire and inspect. Not commands and not actions. The payload
+	 * is a byte cursor, not a struct. docs/architecture/desire-inspect.md.
+	 */
+	PROTO_VIEW_DESIRE = 25,
+	PROTO_VIEW_INSPECT = 26
 };
 
 /* Presentation command. Not a proto_view_type, not an action id,
@@ -844,6 +849,223 @@ static inline int proto_gm_admin_ok(const struct proto_gm_admin *row)
 		       proto_gm_name_ok(row->script, row->script_len,
 					sizeof row->script);
 	return 0;
+}
+
+/* Desire and inspect readers. These structs are not on the wire.
+ * A wire struct would pad after the uint8. The cursor is little-endian,
+ * the same as the other headers. Length checks only: any byte in the
+ * token, goal, symbols, and body is accepted. A length that runs past
+ * the record, a trailing byte, a compulsion outside 0..2, or a kind
+ * outside 0..3 fails. Goal length and symbol length have no extra
+ * minimum. to_actor_id 0 and to_account 0 still pass; message drops them.
+ *
+ * Desire: from_account u64, to_actor_id u64, compulsion u8,
+ * token u16 length + bytes (1..64), goal u16 length + bytes,
+ * constraints u16 count, then that many u16 length + bytes.
+ *
+ * Inspect: from_actor_id u64, to_account u64, kind u8,
+ * token u16 length + bytes (0..64), body u16 length + bytes.
+ */
+#define PROTO_DESIRE_TOKEN_MAX 64u
+#define PROTO_INSPECT_TOKEN_MAX 64u
+
+struct proto_desire_view {
+	uint64_t from_account;
+	uint64_t to_actor_id;
+	uint8_t compulsion;
+	const uint8_t *token;
+	uint16_t token_len;
+	const uint8_t *goal;
+	uint16_t goal_len;
+	uint16_t constraint_n;
+	const uint8_t *symbols;
+	const uint8_t *end;
+};
+
+struct proto_inspect_view {
+	uint64_t from_actor_id;
+	uint64_t to_account;
+	uint8_t kind;
+	const uint8_t *token;
+	uint16_t token_len;
+	const uint8_t *body;
+	uint16_t body_len;
+};
+
+static inline int proto_cursor_u16(const uint8_t **p, const uint8_t *end, uint16_t *out)
+{
+	if (p == NULL || *p == NULL || end == NULL || out == NULL || *p > end ||
+	    (size_t)(end - *p) < 2u)
+		return 0;
+	memcpy(out, *p, 2u);
+	*p += 2;
+	return 1;
+}
+
+static inline int proto_cursor_span(const uint8_t **p, const uint8_t *end, uint16_t n,
+				    const uint8_t **bytes)
+{
+	if (p == NULL || *p == NULL || end == NULL || bytes == NULL || *p > end ||
+	    (size_t)(end - *p) < (size_t)n)
+		return 0;
+	*bytes = *p;
+	*p += n;
+	return 1;
+}
+
+/* 1 and *out filled when nbytes is exactly one desire. 0 otherwise.
+ * Spans point into payload.
+ */
+static inline int proto_desire_open(const void *payload, uint32_t nbytes,
+				    struct proto_desire_view *out)
+{
+	const uint8_t *p;
+	const uint8_t *end;
+	const uint8_t *token;
+	const uint8_t *goal;
+	const uint8_t *symbols;
+	uint16_t token_len;
+	uint16_t goal_len;
+	uint16_t count;
+	uint16_t i;
+	uint64_t from_account;
+	uint64_t to_actor_id;
+	uint8_t compulsion;
+
+	if (payload == NULL || out == NULL || nbytes < 24u)
+		return 0;
+	p = (const uint8_t *)payload;
+	end = p + nbytes;
+	memcpy(&from_account, p, 8u);
+	memcpy(&to_actor_id, p + 8, 8u);
+	compulsion = p[16];
+	if (compulsion > 2u)
+		return 0;
+	p += 17;
+	if (!proto_cursor_u16(&p, end, &token_len) || token_len < 1u ||
+	    token_len > PROTO_DESIRE_TOKEN_MAX)
+		return 0;
+	if (!proto_cursor_span(&p, end, token_len, &token))
+		return 0;
+	if (!proto_cursor_u16(&p, end, &goal_len))
+		return 0;
+	if (!proto_cursor_span(&p, end, goal_len, &goal))
+		return 0;
+	if (!proto_cursor_u16(&p, end, &count))
+		return 0;
+	symbols = p;
+	for (i = 0; i < count; i++) {
+		uint16_t sym_len;
+		const uint8_t *sym;
+
+		if (!proto_cursor_u16(&p, end, &sym_len))
+			return 0;
+		if (!proto_cursor_span(&p, end, sym_len, &sym))
+			return 0;
+	}
+	if (p != end)
+		return 0;
+	memset(out, 0, sizeof *out);
+	out->from_account = from_account;
+	out->to_actor_id = to_actor_id;
+	out->compulsion = compulsion;
+	out->token = token;
+	out->token_len = token_len;
+	out->goal = goal;
+	out->goal_len = goal_len;
+	out->constraint_n = count;
+	out->symbols = symbols;
+	out->end = end;
+	return 1;
+}
+
+static inline int proto_desire_ok(const void *payload, uint32_t nbytes)
+{
+	struct proto_desire_view view;
+
+	return proto_desire_open(payload, nbytes, &view);
+}
+
+/* 1 and the span filled for constraint index. 0 when index is past
+ * the count or the view is unusable. A symbol length may be 0.
+ */
+static inline int proto_desire_symbol(const struct proto_desire_view *view, uint16_t index,
+				      const uint8_t **bytes, uint16_t *len)
+{
+	const uint8_t *p;
+	uint16_t i;
+
+	if (view == NULL || bytes == NULL || len == NULL || view->symbols == NULL ||
+	    view->end == NULL || index >= view->constraint_n)
+		return 0;
+	p = view->symbols;
+	for (i = 0; i <= index; i++) {
+		uint16_t n;
+		const uint8_t *span;
+
+		if (!proto_cursor_u16(&p, view->end, &n))
+			return 0;
+		if (!proto_cursor_span(&p, view->end, n, &span))
+			return 0;
+		if (i == index) {
+			*bytes = span;
+			*len = n;
+			return 1;
+		}
+	}
+	return 0;
+}
+
+/* 1 and *out filled when nbytes is exactly one inspect. 0 otherwise. */
+static inline int proto_inspect_open(const void *payload, uint32_t nbytes,
+				     struct proto_inspect_view *out)
+{
+	const uint8_t *p;
+	const uint8_t *end;
+	const uint8_t *token;
+	const uint8_t *body;
+	uint16_t token_len;
+	uint16_t body_len;
+	uint64_t from_actor_id;
+	uint64_t to_account;
+	uint8_t kind;
+
+	if (payload == NULL || out == NULL || nbytes < 21u)
+		return 0;
+	p = (const uint8_t *)payload;
+	end = p + nbytes;
+	memcpy(&from_actor_id, p, 8u);
+	memcpy(&to_account, p + 8, 8u);
+	kind = p[16];
+	if (kind > 3u)
+		return 0;
+	p += 17;
+	if (!proto_cursor_u16(&p, end, &token_len) || token_len > PROTO_INSPECT_TOKEN_MAX)
+		return 0;
+	if (!proto_cursor_span(&p, end, token_len, &token))
+		return 0;
+	if (!proto_cursor_u16(&p, end, &body_len))
+		return 0;
+	if (!proto_cursor_span(&p, end, body_len, &body))
+		return 0;
+	if (p != end)
+		return 0;
+	memset(out, 0, sizeof *out);
+	out->from_actor_id = from_actor_id;
+	out->to_account = to_account;
+	out->kind = kind;
+	out->token = token;
+	out->token_len = token_len;
+	out->body = body;
+	out->body_len = body_len;
+	return 1;
+}
+
+static inline int proto_inspect_ok(const void *payload, uint32_t nbytes)
+{
+	struct proto_inspect_view view;
+
+	return proto_inspect_open(payload, nbytes, &view);
 }
 
 #endif

@@ -103,6 +103,12 @@
  * PROTO_VIEW_TEXT frame, not this slot and not the resume token.
  */
 #define PROTO_ACTION_SCAN 21u
+/* Not a client action. Communication posts it when a caste socket
+ * registers. target_id is caste.id. reserved1 is that socket's agent
+ * account. The ruleset writes owner_account on living units of that
+ * caste. No map change and no result frame.
+ */
+#define PROTO_ACTION_CLAIM 22u
 
 /* Counted prefix of resume_token. A client command is 1..this. */
 #define PROTO_RESUME_TOKEN_MAX 64u

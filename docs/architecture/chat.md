@@ -14,4 +14,4 @@ Payload (length-prefixed):
 - text (uint16 length + bytes)
 
 Say is not a scope. The record is 96 bytes and the text follows it. The client sends the display names. Communication writes the whisper account into `target`. The bus never stores client scope.
-The client socket uses `PROTO_VIEW_CHAT` and the same record. Communication posts that record as the ring payload. A copy on message→comm starts with `proto_msg_chat_dest` (`dest_type`, `dest_id`). Both zero address every bound session. The chat record and its text follow. It is not an action and it never enters an affordance register.
+The client socket uses `PROTO_VIEW_CHAT` and the same record. Communication posts that record as the ring payload. A copy on message→comm starts with `proto_msg_chat_dest` (`dest_type`, `dest_id`). Both zero address every bound player session. A caste socket is not a chat destination. The chat record and its text follow. It is not an action and it never enters an affordance register.
