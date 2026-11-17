@@ -121,6 +121,32 @@ the session condition variables, the work mutex and condition
 variable, and the eight map rwlocks.
 
 
+Occupancy monitoring
+--------------------
+
+Each per-session action queue (`proto_action_queue`) and each
+message-bus ring (`proto_msg_ring`) carries two additional words
+for high-water monitoring:
+
+- `max_occupancy` (uint32_t) — sticky high-water mark of
+  `(write_index - read_index)` or `(post - pull)`. Updated only by
+  the producer on a new high. One relaxed load + conditional store.
+- `last_threshold` (uint32_t) — 0, 50, 75, 90, or 100. Written only
+  by the process's existing logger thread after it computes the
+  percentage from `max_occupancy`.
+
+The producer path never computes percentages or thresholds. The
+logger thread (already present in simulation, communication, and
+message) periodically reads `max_occupancy`, derives the highest
+threshold crossed, stores it in `last_threshold` if higher, and
+emits one row to the `admin_log` table. Short spikes are captured
+because `max_occupancy` is sticky.
+
+The words are naturally aligned so a future read-only admin tool
+can sample them via `/proc/<pid>/mem` or a mapped memfd without
+tearing.
+
+
 Map image
 ---------
 
