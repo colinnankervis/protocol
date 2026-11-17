@@ -66,7 +66,7 @@ this memory. The header's static asserts pin the offsets below.
 Those numbers are the glibc sizes of the pthread objects on this
 host. A libc that sizes those objects differently fails the build.
 
-The region is 675064 bytes.
+The region is 2847480 bytes.
 
 - `ready` is at offset 8. It is a `uint32_t`. `0` is not ready.
   `PROTO_CONTROL_REGION_READY` (1) is ready. Publish is a
@@ -88,9 +88,9 @@ The region is 675064 bytes.
   0 and `front_offset` 0.
 - `session` starts at offset 664. There are
   `PROTO_CONTROL_REGION_SESSION_CAP` (64) sessions. Each session is
-  10536 bytes. `mu` is at offset 0 in the session, `data` at 40,
+  44480 bytes. `mu` is at offset 0 in the session, `data` at 40,
   `space` at 88, and `queue` at 136. `enter` is one `proto_enter`
-  at session offset 10408, after the queue. Communication writes
+  at session offset 26800, after the queue. Communication writes
   it under `mu` when it queues ENTER. Simulation reads it when it
   applies that ENTER. It is not a queue slot. Session 0's queue is
   therefore at region offset 800. The slot layout is `queue/queue.h`. The
@@ -100,14 +100,14 @@ The region is 675064 bytes.
   Enqueue signals `data`. The world thread does not wait on `data`.
   `space` wakes the writer, which waits until `read_index` has
   reached the seq it assigned.
-- `work_mu` is at offset 674968. It covers `work_pending`.
+- `work_mu` is at offset 2847384. It covers `work_pending`.
   `work_cv` wakes the one world thread. Enqueue releases the
   session mutex before it takes `work_mu`. The world thread
   releases `work_mu` before it takes a session mutex. Those two
   locks are never held together. `paused` is the last word, at
-  offset 675060. The world thread stores 1 there after it
+  offset 2847476. The world thread stores 1 there after it
   publishes a paused tick. Communication does not write it. The
-  region stays 675064 bytes.
+  region stays 2847480 bytes.
 
 The simulation calls `proto_control_region_init`, which leaves
 `ready` at 0, then writes `nbytes` for each live map, then calls
@@ -131,7 +131,7 @@ for high-water monitoring:
 - `max_occupancy` (uint32_t) — sticky high-water mark of
   `(write_index - read_index)` or `(post - pull)`. Updated only by
   the producer on a new high. One relaxed load + conditional store.
-- `last_threshold` (uint32_t) — 0, 50, 75, 90, or 100. Written only
+- `last_threshold` (uint32_t) — 0, 25, 50, 75, 90, or 100. Written only
   by the process's existing logger thread after it computes the
   percentage from `max_occupancy`.
 
@@ -141,6 +141,12 @@ message) periodically reads `max_occupancy`, derives the highest
 threshold crossed, stores it in `last_threshold` if higher, and
 emits one row to the `admin_log` table. Short spikes are captured
 because `max_occupancy` is sticky.
+
+On an action queue the words are at offsets 32 and 36. On a
+message ring they are at offsets 32 and 36, inside the 64-byte
+head. The simulation logger writes `last_threshold` on the action
+queues. The communication logger writes it on the comm-to-message
+ring. The message logger writes it on the message-to-comm ring.
 
 The words are naturally aligned so a future read-only admin tool
 can sample them via `/proc/<pid>/mem` or a mapped memfd without
@@ -175,7 +181,7 @@ items are not in the object array. The affordance block and the
 cargo block are not written to the store file. The memfd
 afford block is unfiltered. Omitting another actor's DEPOSIT, KICK, DESTROY, CREATE,
 MODIFY_TERRAIN, TRACE_MODE, and TRACE_TARGET actions is a wire rule, not a region-size change. The region size
-stays 675064.
+stays 2847480.
 
 The cache reserves `PROTO_MAP5_OBJECT_CAP` object slots.
 `object_count` is the live count. Unused slots stay zero.

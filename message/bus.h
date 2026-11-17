@@ -49,6 +49,8 @@ typedef struct proto_msg_ring {
 	uint32_t pull;
 	uint32_t reserved0;
 	uint32_t reserved1;
+	uint32_t max_occupancy; /* producer, sticky high-water */
+	uint32_t last_threshold; /* logger, 0/25/50/75/90/100 */
 } proto_msg_ring;
 
 typedef struct proto_msg_slot {
@@ -100,6 +102,9 @@ _Static_assert(sizeof(struct proto_msg_name) == 36u, "msg name");
 _Static_assert(sizeof(struct proto_msg_chat_dest) == 16u, "chat dest");
 _Static_assert(offsetof(struct proto_msg_chat_dest, dest_id) == 8u, "chat dest id");
 _Static_assert(offsetof(struct proto_msg_ring, post) == 16u, "msg post");
+_Static_assert(offsetof(struct proto_msg_ring, max_occupancy) == 32u, "msg high water");
+_Static_assert(offsetof(struct proto_msg_ring, last_threshold) == 36u, "msg threshold");
+_Static_assert(sizeof(struct proto_msg_ring) == 40u, "msg ring head");
 _Static_assert(offsetof(struct proto_msg_slot, team_id) == 8u, "msg team");
 
 static inline uint32_t proto_msg_load(const uint32_t *word)
@@ -116,6 +121,16 @@ static inline unsigned char *proto_msg_slot_at(void *ring, uint32_t index)
 {
 	return (unsigned char *)ring + PROTO_MSG_HEAD +
 	       (size_t)(index % PROTO_MSG_SLOTS) * PROTO_MSG_SLOT;
+}
+
+static inline void proto_msg_note_occ(struct proto_msg_ring *head, uint32_t occ)
+{
+	uint32_t prev = atomic_load_explicit((_Atomic uint32_t *)&head->max_occupancy,
+					     memory_order_relaxed);
+
+	if (occ > prev)
+		atomic_store_explicit((_Atomic uint32_t *)&head->max_occupancy, occ,
+				      memory_order_relaxed);
 }
 
 /* 0 posted. -1 the ring is full or the payload does not fit.
@@ -136,8 +151,10 @@ static inline int proto_msg_post(void *ring, uint32_t type, uint32_t team_id,
 		return -1;
 	post = atomic_load_explicit((_Atomic uint32_t *)&head->post, memory_order_relaxed);
 	pull = proto_msg_load(&head->pull);
-	if (post - pull >= PROTO_MSG_SLOTS)
+	if (post - pull >= PROTO_MSG_SLOTS) {
+		proto_msg_note_occ(head, PROTO_MSG_SLOTS);
 		return -1;
+	}
 	dst = proto_msg_slot_at(ring, post);
 	memset(&slot, 0, sizeof slot);
 	slot.length = length;
@@ -149,6 +166,7 @@ static inline int proto_msg_post(void *ring, uint32_t type, uint32_t team_id,
 	if (sizeof slot + (size_t)length < PROTO_MSG_SLOT)
 		memset(dst + sizeof slot + length, 0,
 		       PROTO_MSG_SLOT - sizeof slot - (size_t)length);
+	proto_msg_note_occ(head, post - pull + 1u);
 	proto_msg_store(&head->post, post + 1u);
 	return 0;
 }

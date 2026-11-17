@@ -139,6 +139,8 @@ typedef struct proto_action_queue {
 	uint32_t dropped;
 	uint32_t write_index; /* comm thread */
 	uint32_t read_index; /* sim */
+	uint32_t max_occupancy; /* producer, sticky high-water */
+	uint32_t last_threshold; /* logger, 0/25/50/75/90/100 */
 	proto_action slot[PROTO_QUEUE_CAP];
 } proto_action_queue;
 
@@ -162,6 +164,12 @@ typedef struct proto_enter {
 	char caste[32];
 } proto_enter;
 
+_Static_assert(offsetof(struct proto_action_queue, max_occupancy) == 32u,
+	       "queue high water");
+_Static_assert(offsetof(struct proto_action_queue, last_threshold) == 36u,
+	       "queue threshold");
+_Static_assert(offsetof(struct proto_action_queue, slot) == 40u, "queue slots");
+_Static_assert(sizeof(struct proto_action_queue) == 26664u, "queue size");
 _Static_assert(sizeof(struct proto_action) == 104u, "action slot");
 _Static_assert(offsetof(struct proto_action, token_len) == 18u, "token len");
 _Static_assert(offsetof(struct proto_action, resume_token) == 40u, "token bytes");

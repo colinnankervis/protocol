@@ -181,15 +181,15 @@ _Static_assert(offsetof(struct proto_control_session, queue) == 136u,
 	       "session queue");
 _Static_assert(sizeof(struct proto_capability) == 1032u, "capability annex");
 _Static_assert(sizeof(struct proto_scan_text) == 1040u, "scan annex");
-_Static_assert(sizeof(struct proto_control_session) == 44472u, "session size");
-_Static_assert(offsetof(struct proto_control_session, enter) == 26792u, "enter annex");
-_Static_assert(offsetof(struct proto_control_session, capability) == 26920u,
+_Static_assert(sizeof(struct proto_control_session) == 44480u, "session size");
+_Static_assert(offsetof(struct proto_control_session, enter) == 26800u, "enter annex");
+_Static_assert(offsetof(struct proto_control_session, capability) == 26928u,
 	       "capability annex");
-_Static_assert(offsetof(struct proto_control_session, scan) == 43432u, "scan annex");
-_Static_assert(offsetof(struct proto_control_region, work_mu) == 2846872u,
+_Static_assert(offsetof(struct proto_control_session, scan) == 43440u, "scan annex");
+_Static_assert(offsetof(struct proto_control_region, work_mu) == 2847384u,
 	       "work mutex");
-_Static_assert(offsetof(struct proto_control_region, paused) == 2846964u, "paused");
-_Static_assert(sizeof(struct proto_control_region) == 2846968u, "region size");
+_Static_assert(offsetof(struct proto_control_region, paused) == 2847476u, "paused");
+_Static_assert(sizeof(struct proto_control_region) == 2847480u, "region size");
 
 static inline void proto_control_region_publish(struct proto_control_region *region)
 {
