@@ -95,8 +95,13 @@
  * index. The client never sends it.
  */
 #define PROTO_ACTION_CAPABILITY 19u
-/* Game master. caste.id in target_id. Cell in x, y. reserved1 is
- * the owner agent account. Not CREATE, and not a host command.
+/* Game master birth. Opcode stays 20 so communication still queues
+ * it only when that caste's socket is registered, and still stamps
+ * reserved1 with the owner agent account. caste.id is target_id.
+ * Cell is x, y. The living designation is the last two resume-token
+ * bytes, little-endian. The client keeps its player: prefix and
+ * counts those two bytes in token_len. A token of length 2 is only
+ * the designation. Not CREATE, and not a host command.
  */
 #define PROTO_ACTION_SPAWNUNIT 20u
 /* Game master. Cell in x, y. target_id is 0. The readout is a
@@ -109,6 +114,11 @@
  * caste. No map change and no result frame.
  */
 #define PROTO_ACTION_CLAIM 22u
+/* Game master. Cell in x, y. target_id is 0. One living body on
+ * that cell. The result target stays 0, so communication does not
+ * close a socket.
+ */
+#define PROTO_ACTION_DEATH 23u
 
 /* Counted prefix of resume_token. A client command is 1..this. */
 #define PROTO_RESUME_TOKEN_MAX 64u
