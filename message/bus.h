@@ -7,10 +7,10 @@
  *
  * A slot is a 16-byte header and then a payload. length is the
  * payload size and does not include the header. type 1 is a
- * viewport. type 2 is chat. type 3 is a desire and type 4 is an
- * inspect. Those two payloads are proto_msg_chat_dest and then the
- * public record, unchanged. team_id selects the member list for a
- * viewport. reserved is 0.
+ * viewport. type 2 is chat. type 3 is a desire, type 4 is an
+ * inspect, and type 5 is an inspect request. Those payloads are
+ * proto_msg_chat_dest and then the public record, unchanged.
+ * team_id selects the member list for a viewport. reserved is 0.
  *
  * The viewport payload begins with proto_msg_route and then
  * nobj proto_map_object records and nobj proto_msg_name records.
@@ -36,6 +36,7 @@
 #define PROTO_MSG_TYPE_CHAT 2u
 #define PROTO_MSG_TYPE_DESIRE 3u
 #define PROTO_MSG_TYPE_INSPECT 4u
+#define PROTO_MSG_TYPE_INSPECT_REQUEST 5u
 
 #define PROTO_MSG_BYTES                                                        \
 	(PROTO_MSG_HEAD + (size_t)PROTO_MSG_SLOTS * (size_t)PROTO_MSG_SLOT)

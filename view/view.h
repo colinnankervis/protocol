@@ -80,11 +80,14 @@ enum proto_view_type {
 	 * proto_chat and then text_len bytes. Scope stays with the client.
 	 */
 	PROTO_VIEW_CHAT = 24,
-	/* Desire and inspect. Not commands and not actions. The payload
-	 * is a byte cursor, not a struct. docs/architecture/desire-inspect.md.
+	/* Desire, inspect, and inspect request. Not commands and not
+	 * actions. The payload is a byte cursor, not a struct.
+	 * docs/architecture/desire-inspect.md and
+	 * docs/architecture/inspect-request.md.
 	 */
 	PROTO_VIEW_DESIRE = 25,
-	PROTO_VIEW_INSPECT = 26
+	PROTO_VIEW_INSPECT = 26,
+	PROTO_VIEW_INSPECT_REQUEST = 27
 };
 
 /* Presentation command. Not a proto_view_type, not an action id,
@@ -865,6 +868,10 @@ static inline int proto_gm_admin_ok(const struct proto_gm_admin *row)
  *
  * Inspect: from_actor_id u64, to_account u64, kind u8,
  * token u16 length + bytes (0..64), body u16 length + bytes.
+ *
+ * Inspect request: from_account u64, actor_id u64, kind u8,
+ * token u16 length + bytes (1..64). from_account 0 and actor_id 0
+ * still pass; message drops them.
  */
 #define PROTO_DESIRE_TOKEN_MAX 64u
 #define PROTO_INSPECT_TOKEN_MAX 64u
@@ -1066,6 +1073,54 @@ static inline int proto_inspect_ok(const void *payload, uint32_t nbytes)
 	struct proto_inspect_view view;
 
 	return proto_inspect_open(payload, nbytes, &view);
+}
+
+/* 1 and the two ids filled when the first 16 bytes are present.
+ * Kind and the token are not read.
+ */
+static inline int proto_inspect_request_ids(const void *payload, uint32_t nbytes,
+					    uint64_t *from_account, uint64_t *actor_id)
+{
+	const uint8_t *p;
+
+	if (payload == NULL || from_account == NULL || actor_id == NULL || nbytes < 16u)
+		return 0;
+	p = (const uint8_t *)payload;
+	memcpy(from_account, p, 8u);
+	memcpy(actor_id, p + 8, 8u);
+	return 1;
+}
+
+/* 1 when nbytes is exactly one inspect request. 0 otherwise.
+ * from_account 0 and actor_id 0 still pass.
+ */
+static inline int proto_inspect_request_ok(const void *payload, uint32_t nbytes)
+{
+	const uint8_t *p;
+	const uint8_t *end;
+	const uint8_t *token;
+	uint16_t token_len;
+	uint64_t from_account;
+	uint64_t actor_id;
+	uint8_t kind;
+
+	if (!proto_inspect_request_ids(payload, nbytes, &from_account, &actor_id) ||
+	    nbytes < 20u)
+		return 0;
+	(void)from_account;
+	(void)actor_id;
+	p = (const uint8_t *)payload;
+	end = p + nbytes;
+	kind = p[16];
+	if (kind > 3u)
+		return 0;
+	p += 17;
+	if (!proto_cursor_u16(&p, end, &token_len) || token_len < 1u ||
+	    token_len > PROTO_INSPECT_TOKEN_MAX)
+		return 0;
+	if (!proto_cursor_span(&p, end, token_len, &token))
+		return 0;
+	return p == end;
 }
 
 #endif

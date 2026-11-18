@@ -34,7 +34,7 @@ A socket message is a `proto_frame` (`common.h`) with magic `PROTO_VIEW_MAGIC` (
 - `PROTO_VIEW_ROSTER` 16
 - `PROTO_VIEW_TEXT` 17
 
-`PROTO_VIEW_DESIRE` is 25 and `PROTO_VIEW_INSPECT` is 26. The byte cursor is `docs/architecture/desire-inspect.md`.
+`PROTO_VIEW_DESIRE` is 25, `PROTO_VIEW_INSPECT` is 26, and `PROTO_VIEW_INSPECT_REQUEST` is 27. Desire and inspect use `docs/architecture/desire-inspect.md`. The request uses `docs/architecture/inspect-request.md`.
 
 `proto_view_hello` is 104 bytes. `token` is 56. `game_id` is at offset 56. `name_len` is at 64, `name` is 32 bytes at 68, and `name_tail` is at 100. `name_len` is 0..32. Bytes past it are zero. The fill is `login.md`.
 
