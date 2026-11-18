@@ -50,7 +50,7 @@ typedef struct proto_msg_ring {
 	uint32_t reserved0;
 	uint32_t reserved1;
 	uint32_t max_occupancy; /* producer, sticky high-water */
-	uint32_t last_threshold; /* logger, 0/25/50/75/90/100 */
+	uint32_t last_threshold; /* logger, 0/5/10/25/50/75/90/95/100 */
 } proto_msg_ring;
 
 typedef struct proto_msg_slot {
