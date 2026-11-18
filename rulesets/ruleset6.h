@@ -20,7 +20,10 @@
 #define RULESET6_KIND_MEAT 11u
 #define RULESET6_KIND_HALL 20u
 #define RULESET6_KIND_PLAYER 30u
+#define RULESET6_KIND_DEAD_PLAYER 31u
 #define RULESET6_KIND_UNIT 40u
+#define RULESET6_KIND_DEAD_UNIT 41u
+#define RULESET6_KIND_DEER_LIVE 50u
 
 const struct sim_ruleset *sim_ruleset6_export(void);
 
