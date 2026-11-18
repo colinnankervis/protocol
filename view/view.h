@@ -674,11 +674,14 @@ _Static_assert(offsetof(struct proto_view_result, result_code) ==
  * then letters, digits, '_', or '-'. This is not an action and
  * it is not queued for sim.
  * kind is 0. Kind 2 or 3 is refused and gets no reply.
- * reserved1 is 0.
+ * reserved1 is the load rate, an integer count of tenths from
+ * 1 to 100. 1 is once every 10 seconds. 100 is ten times a
+ * second. Slots, unload, and drop keep reserved1 at 0.
  * Unload and drop name the key and the caste type, ordinal >= 1.
- * Load with ordinal 0 names the key and the script.
- * Load with ordinal >= 1 reattaches that display of the script.
- * Load-new always inserts. Drop deletes the caste row.
+ * Load names the rate, the key, and the script. Ordinal 0 lets
+ * the host insert or reattach. Ordinal >= 1 reattaches that
+ * display of the script. Load-new always inserts and keeps
+ * ordinal 0. Drop deletes the caste row.
  */
 enum proto_gm_op {
 	PROTO_GM_SLOTS = 1,
@@ -687,6 +690,9 @@ enum proto_gm_op {
 	PROTO_GM_DROP = 4,
 	PROTO_GM_LOAD_NEW = 5
 };
+
+#define PROTO_GM_RATE_MIN 1u
+#define PROTO_GM_RATE_MAX 100u
 
 typedef struct proto_gm_admin {
 	uint16_t op;
@@ -814,14 +820,19 @@ static inline int proto_gm_zeros(const uint8_t *bytes, size_t cap)
 	return 1;
 }
 
-/* 1 when the record is a slots, unload, or load command. */
+/* 1 when the record is a slots, unload, drop, or load command. */
+static inline int proto_gm_rate_ok(uint8_t rate)
+{
+	return rate >= PROTO_GM_RATE_MIN && rate <= PROTO_GM_RATE_MAX;
+}
+
 static inline int proto_gm_admin_ok(const struct proto_gm_admin *row)
 {
 	int worker_empty;
 	int key_empty;
 	int script_empty;
 
-	if (row == NULL || row->reserved0 != 0 || row->reserved1 != 0)
+	if (row == NULL || row->reserved0 != 0)
 		return 0;
 	worker_empty = row->worker_len == 0 &&
 		       proto_gm_zeros(row->worker, sizeof row->worker);
@@ -830,24 +841,26 @@ static inline int proto_gm_admin_ok(const struct proto_gm_admin *row)
 	script_empty = row->script_len == 0 &&
 		       proto_gm_zeros(row->script, sizeof row->script);
 	if (row->op == (uint16_t)PROTO_GM_SLOTS)
-		return row->kind == 0 && row->ordinal == 0 && key_empty &&
-		       script_empty &&
+		return row->kind == 0 && row->reserved1 == 0 &&
+		       row->ordinal == 0 && key_empty && script_empty &&
 		       proto_gm_name_ok(row->worker, row->worker_len,
 					sizeof row->worker);
 	if ((row->op == (uint16_t)PROTO_GM_UNLOAD ||
 	     row->op == (uint16_t)PROTO_GM_DROP) &&
 	    row->kind == 0)
-		return row->ordinal >= 1u && worker_empty &&
+		return row->reserved1 == 0 && row->ordinal >= 1u &&
+		       worker_empty &&
 		       proto_gm_name_ok(row->key, row->key_len, sizeof row->key) &&
 		       proto_gm_name_ok(row->script, row->script_len,
 					sizeof row->script);
 	if (row->op == (uint16_t)PROTO_GM_LOAD && row->kind == 0)
-		return worker_empty &&
+		return proto_gm_rate_ok(row->reserved1) && worker_empty &&
 		       proto_gm_name_ok(row->key, row->key_len, sizeof row->key) &&
 		       proto_gm_name_ok(row->script, row->script_len,
 					sizeof row->script);
 	if (row->op == (uint16_t)PROTO_GM_LOAD_NEW && row->kind == 0)
-		return row->ordinal == 0 && worker_empty &&
+		return proto_gm_rate_ok(row->reserved1) && row->ordinal == 0 &&
+		       worker_empty &&
 		       proto_gm_name_ok(row->key, row->key_len, sizeof row->key) &&
 		       proto_gm_name_ok(row->script, row->script_len,
 					sizeof row->script);
