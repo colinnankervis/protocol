@@ -131,7 +131,7 @@ for high-water monitoring:
 - `max_occupancy` (uint32_t) — sticky high-water mark of
   `(write_index - read_index)` or `(post - pull)`. Updated only by
   the producer on a new high. One relaxed load + conditional store.
-- `last_threshold` (uint32_t) — 0, 25, 50, 75, 90, or 100. Written only
+- `last_threshold` (uint32_t) — 0, 5, 10, 25, 50, 75, 90, 95, or 100. Written only
   by the process's existing logger thread after it computes the
   percentage from `max_occupancy`.
 

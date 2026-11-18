@@ -150,7 +150,7 @@ typedef struct proto_action_queue {
 	uint32_t write_index; /* comm thread */
 	uint32_t read_index; /* sim */
 	uint32_t max_occupancy; /* producer, sticky high-water */
-	uint32_t last_threshold; /* logger, 0/25/50/75/90/100 */
+	uint32_t last_threshold; /* logger, 0/5/10/25/50/75/90/95/100 */
 	proto_action slot[PROTO_QUEUE_CAP];
 } proto_action_queue;
 
