@@ -26,7 +26,7 @@ written to match these fields, for both SQLite and MySQL.
 initializes it and publishes ready. The communication daemon reads
 it and writes `session[i].queue` for the connection it owns. `map/` is the map memfd image.
 What that image means, and which actions are legal, is the ruleset
-contract in `rulesets/ruleset_contract.h`. `rulesets/ruleset5.h` declares the ruleset5 export. `docs/architecture/ruleset.md`
+contract in `rulesets/ruleset_contract.h`. `rulesets/ruleset6.h` declares `sim_ruleset6_export`. A later ruleset adds its own header and its own export. `docs/architecture/ruleset6.md`
 describes it. There is no ruleset body in this repository.
 `lock/` is the later store-push claim table and is not a member of
 `region.h`. There is no map process and no lock process. The control

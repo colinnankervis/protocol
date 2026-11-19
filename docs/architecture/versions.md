@@ -19,7 +19,7 @@ Neither is `generation` (snapshot publish counter) or `sim_tick`
 ## Layout
 
 Add both fields to `proto_view_snapshot` and to `proto_view_result`
-(and therefore to `proto_map5_result`, which must stay the same size
+(and therefore to `proto_map6_result`, which must stay the same size
 as the view result).
 
 ```c

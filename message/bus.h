@@ -83,7 +83,7 @@ typedef struct proto_msg_route {
 typedef struct proto_msg_name {
 	uint16_t name_len;
 	uint16_t reserved;
-	char name[PROTO_MAP5_NAME_MAX];
+	char name[PROTO_MAP6_NAME_MAX];
 } proto_msg_name;
 
 /* Message writes this in front of the chat record on the copy it

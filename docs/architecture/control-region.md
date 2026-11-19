@@ -156,26 +156,21 @@ tearing.
 Map image
 ---------
 
-A map memfd is `map/map.h`. A `proto_map_chunk` is followed by
-`cell_count` `proto_map_cell` records and then `object_count`
-`proto_map_object` records. That concatenated image is what
-communication copies. ruleset5 keeps cells and entities in one
-`STR5` file at the map path. The cells section is a `MAP5` image
-with `objects_reserved` 0. The entity section is an `OBJ5` image.
-What a cell means, how an action
+A map memfd is `map/map.h`. The live image is a MAP6 header,
+`cell_count` `proto_map6_cell` records, then the object slots and
+the `proto_map6_*` trailer. That concatenated image is what
+communication copies. Ruleset 6 keeps cells and entities in one
+`STR6` file at the map path. The cells section is a `MAP6` image.
+The entity section is an `OBJ6` image. The component records are
+the OBJ6 prefix. What a cell means, how an action
 changes the image, and which actions are legal is the ruleset
 contract (`ruleset.md`). The image layout stays here and in `map.h`.
-`MAP1` and `MAP2` remain defined. ruleset5 does not load them.
-
-The ruleset5 cells section is magic `MAP5`, version 6. The header
-is 32 bytes. The cell's third word is `terrain_id`. The count word is reserved and zero
-in that section, and no objects follow the cells. The entity
-section is magic `OBJ5`, version 5: a 24-byte header, then variable
-entity records (`map.h`). The published cache is magic `MAP5`. Its count word is
-the number of objects that have a position. `PROTO_MAP5_OBJECT_CAP`
+The published cache is magic `MAP6`. Its count word is
+the number of objects that have a position. `PROTO_MAP6_OBJECT_CAP`
 slots are reserved, and a trailer after those slots carries
-`sim_tick`, the component summary, that tick's result records,
-the fixed affordance block, and the cargo block. `nbytes` is one
+`sim_tick`, the component summary (`proto_map6_pub`), that tick's
+`proto_map6_result` records, the fixed `proto_map6_affords` block,
+and the `proto_map6_cargos` block. `nbytes` is one
 copy, including the trailer. `front_offset` selects it. Contained
 items are not in the object array. The affordance block and the
 cargo block are not written to the store file. The memfd
@@ -183,10 +178,10 @@ afford block is unfiltered. Omitting another actor's DEPOSIT, KICK, DESTROY, CRE
 MODIFY_TERRAIN, TRACE_MODE, and TRACE_TARGET actions is a wire rule, not a region-size change. The region size
 stays 2847480.
 
-The cache reserves `PROTO_MAP5_OBJECT_CAP` object slots.
+The cache reserves `PROTO_MAP6_OBJECT_CAP` object slots.
 `object_count` is the live count. Unused slots stay zero.
 `nbytes` is one image and does not grow when a player enters.
-The store file is the `STR5` container, not that image. A player
+The store file is the `STR6` container, not that image. A player
 object's id is `PROTO_PLAYER_OBJECT_BASE` plus the account id.
 Map-file objects use ids below that base.
 
@@ -195,9 +190,9 @@ objects. It applies a queued slot through the ruleset
 (`ruleset.md`). The slot layout stays `queue.h`. The
 communication daemon reads the cache. It copies the published
 bytes when `map[i].sequence` is even and unchanged across the
-copy. For ruleset5, `generation` on the chunk increases by one
+copy. For ruleset6, `generation` on the chunk increases by one
 after the whole tick, together with `sim_tick`.
-The snapshot carries that generation, and a ruleset5 snapshot
+The snapshot carries that generation, and a ruleset6 snapshot
 also carries `sim_tick`. This file does not make those one field.
 
 Fog of war is not a field. The communication daemon omits hidden
@@ -225,8 +220,8 @@ Persistence
 `flush` is the file switch. `0`, and a missing key, does not start
 a flush thread and does not write. `1` does. The value `objects`
 is rejected. The world thread copies the cells and the entities
-into the selected ruleset's store buffer. Ruleset 6 writes STR6.
-Ruleset 5 writes STR5. The flush thread writes that buffer to
+into the selected ruleset's store buffer. Ruleset 6 writes one STR6
+file. The flush thread writes that buffer to
 `path.tmp`, fsyncs, and renames it over the map path. The
 affordance block, the cargo block, and the result records are not
 in the file. MySQL is not on the world thread or the flush thread.
