@@ -21,11 +21,12 @@
  * again when the published map generation changes. A heartbeat is
  * not a request for that observation, and it gets no reply.
  * The snapshot header carries ruleset_id and sim_tick. HELLO
- * does not. ruleset5 follows the object list with a name table,
- * then the affordance sets, then that actor's cargo section.
- * The actor is the player account, or the earliest admitted
- * unit on a caste socket.
- * Every applied ruleset5 action also produces a RESULT frame.
+ * does not. A ruleset6 snapshot follows the header with
+ * proto_view6_window and 81 proto_map6_cell records, then the
+ * objects, then a name table, the affordance sets, and that
+ * actor's cargo section. The actor is the player account, or
+ * the earliest admitted unit on a caste socket.
+ * Every applied ruleset6 action also produces a RESULT frame.
  * docs/architecture/ruleset.md.
  */
 
@@ -252,7 +253,7 @@ typedef struct proto_chat {
  * admission failure (bad token, flood, full queue) that happens
  * before the slot is applied. A capability packet that fails
  * validation is also a REJECT, after the bytes are queued.
- * proto_map5_result.reserved1 is 1 on that row and 0 on a RESULT.
+ * proto_map6_result.reserved1 is 1 on that row and 0 on a RESULT.
  * RESULT is what apply decided.
  * OK is success. REJECTED is a move into water, mountain, or
  * off the grid. Deposit returns REJECTED with detail 0 only
@@ -288,7 +289,7 @@ enum proto_result_code {
 
 enum proto_view_flags {
 	PROTO_VIEW_MORE = 1u << 0, /* another snapshot follows */
-	PROTO_VIEW_PAUSED = 1u << 1, /* ruleset5 tick is paused */
+	PROTO_VIEW_PAUSED = 1u << 1, /* ruleset6 tick is paused */
 	PROTO_VIEW_PAUSE_GM = 1u << 2 /* pause switch is gm */
 };
 
@@ -349,42 +350,41 @@ _Static_assert(offsetof(struct proto_view_hello, name_len) == 64u, "hello name")
 _Static_assert(offsetof(struct proto_view_hello, name) == 68u, "hello name bytes");
 _Static_assert(sizeof(struct proto_view_hello) == 104u, "view hello");
 
-/* The frame nbytes is this header. cell_count proto_map_cell
- * records follow, then object_count proto_map_object records.
- * Counts stay within the MAX_ constants. When ruleset_id is 5,
- * a name table follows the objects: proto_view_names, then count
- * proto_view_name prefixes. Each prefix is followed by len name
- * bytes and zero pad so the record ends on a 4-byte boundary.
- * After that table, ruleset5 appends affordance sets:
- * proto_view_affords, then actor_count actors. Each actor is
- * proto_view_afford_actor, then action_count actions. Each
- * action is proto_view_afford_action, then target_count
- * proto_afford_target records. action_count is the number of
- * action records that follow that actor header. The wire copy
- * omits another actor's entire DEPOSIT action, and omits
- * TRACE_MODE and TRACE_TARGET the same way, so that actor's
+/* The frame nbytes is this header. When ruleset_id is 6,
+ * proto_view6_window and 81 proto_map6_cell records follow,
+ * then object_count proto_map_object records. Counts stay
+ * within the MAX_ constants. A name table follows the objects:
+ * proto_view_names, then count proto_view_name prefixes. Each
+ * prefix is followed by len name bytes and zero pad so the
+ * record ends on a 4-byte boundary. After that table, ruleset6
+ * appends affordance sets: proto_view_affords, then actor_count
+ * actors. Each actor is proto_view_afford_actor, then
+ * action_count actions. Each action is proto_view_afford_action,
+ * then target_count proto_afford_target records. action_count
+ * is the number of action records that follow that actor header.
+ * The wire copy omits another actor's entire DEPOSIT action, and
+ * omits TRACE_MODE and TRACE_TARGET the same way, so that actor's
  * action_count can be lower than the cache count. The owning
  * account still receives its own deposit targets. After those
- * sets, ruleset5 appends one cargo section: proto_view_cargo,
+ * sets, ruleset6 appends one cargo section: proto_view_cargo,
  * then count proto_view_cargo_item records. Each item is
  * followed by name_len bytes and zero pad to a 4-byte boundary.
- * Count 0 is the 16-byte header and no items. Other ruleset ids
- * do not append a name table, affordance sets, or a cargo
- * section.
+ * Count 0 is the 16-byte header and no items. An id with no
+ * linked presentation does not append that trailer.
  * A cell has a flags word (map version 2). An object's flags word
  * is the old reserved word. ruleset_id is the small id of the
- * ruleset that produced the observation. 0 names none. 5 is
- * ruleset5. sim_tick is the ruleset5 tick that published this
+ * ruleset that produced the observation. 0 names none. 6 is
+ * ruleset6. sim_tick is the ruleset6 tick that published this
  * view. reserved is 0. PROTO_VIEW_MORE means the view
  * continues in the next snapshot, which carries the same
  * ruleset_id and the same sim_tick. PROTO_VIEW_PAUSED means
- * the ruleset5 tick is paused. PROTO_VIEW_PAUSE_GM means the
+ * the ruleset6 tick is paused. PROTO_VIEW_PAUSE_GM means the
  * pause switch is gm. HELLO does not carry these ids.
  * world_version and agent_version are simulation counters.
  * They are not generation and they are not sim_tick.
  * agent_version is the addressed body's counter.
  */
-#define PROTO_VIEW_NAME_MAX PROTO_MAP5_NAME_MAX
+#define PROTO_VIEW_NAME_MAX PROTO_MAP6_NAME_MAX
 
 typedef struct proto_view_snapshot {
 	uint64_t generation;
@@ -455,7 +455,7 @@ typedef struct proto_delta_op {
 	uint32_t nbytes; /* body bytes after this header */
 } proto_delta_op;
 
-/* Present only on a ruleset5 snapshot, after the object records. */
+/* Present on a ruleset6 snapshot, after the object records. */
 typedef struct proto_view_names {
 	uint32_t count;
 	uint32_t reserved;
@@ -470,7 +470,7 @@ typedef struct proto_view_name {
 	uint16_t reserved;
 } proto_view_name;
 
-/* Present only on a ruleset5 snapshot, after the name table.
+/* Present on a ruleset6 snapshot, after the name table.
  * The live prefix of the cache affordance block. Not a frame.
  */
 typedef struct proto_view_affords {
@@ -491,7 +491,7 @@ typedef struct proto_view_afford_action {
 	uint32_t reserved;
 } proto_view_afford_action;
 
-/* Present only on a ruleset5 snapshot, after the last affordance
+/* Present on a ruleset6 snapshot, after the last affordance
  * target. account_id is the authenticated observer, including
  * when count is 0. cap is 8. name_len bytes follow each item,
  * then (4 - (name_len % 4)) % 4 zero bytes. name_len is at most
@@ -560,7 +560,7 @@ static inline void proto_view_reject_echo(struct proto_view_rejection *rej,
 }
 
 /* PROTO_VIEW_RESULT payload. One applied action. The same fields
- * as proto_map5_result, so a cache record can be copied onto the
+ * as proto_map6_result, so a cache record can be copied onto the
  * wire. detail is optional and is 0 when it carries nothing.
  * token_len and resume_token are the command token, copied
  * unchanged. Bytes past token_len are 0. world_version and
@@ -590,7 +590,7 @@ typedef struct proto_view_result {
  * coordinates, terrain_id 0 and watermark 0 outside the map).
  * A delta's cell replace and add bodies are proto_map6_cell.
  * Objects, the name table, affordances, cargo, and actions follow
- * a snapshot the same way as ruleset 5.
+ * a ruleset6 snapshot. The trailer symbols are proto_map6_*.
  */
 #define PROTO_VIEW6_SIDE 9u
 #define PROTO_VIEW6_CELLS (PROTO_VIEW6_SIDE * PROTO_VIEW6_SIDE)
@@ -652,7 +652,7 @@ _Static_assert(offsetof(struct proto_view_result, world_version) == 104u,
 	       "result world");
 _Static_assert(offsetof(struct proto_view_result, agent_version) == 112u,
 	       "result agent");
-_Static_assert(sizeof(struct proto_view_result) == sizeof(struct proto_map5_result),
+_Static_assert(sizeof(struct proto_view_result) == sizeof(struct proto_map6_result),
 	       "result matches cache");
 _Static_assert(sizeof(struct proto_view_say) == 112u, "say record");
 _Static_assert(offsetof(struct proto_view_say, text) == 12u, "say text");
@@ -664,7 +664,7 @@ _Static_assert(offsetof(struct proto_chat, text_len) == 24u, "chat text");
 _Static_assert(offsetof(struct proto_chat, name) == 32u, "chat name");
 _Static_assert(offsetof(struct proto_chat, target_name) == 64u, "chat target name");
 _Static_assert(offsetof(struct proto_view_result, result_code) ==
-		       offsetof(struct proto_map5_result, result_code),
+		       offsetof(struct proto_map6_result, result_code),
 	       "result code offset");
 
 /* Game-master slots / load / unload. Comm forwards the record to

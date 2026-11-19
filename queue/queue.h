@@ -8,9 +8,9 @@
  * in region/region.h. One session has one writer.
  * docs/architecture/control-region.md.
  *
- * W, A, S, and D are the ids ruleset5 advertises when the
+ * W, A, S, and D are the ids ruleset6 advertises when the
  * published affordance set has a destination: up, left, down,
- * and right. HARVEST and DEPOSIT are the ids ruleset5 adds
+ * and right. HARVEST and DEPOSIT are the ids ruleset6 adds
  * when the published set names that entity. Range is Chebyshev
  * distance at most 1. A harvest or deposit that is absent from
  * the set fails with PROTO_RESULT_NOT_AFFORDED.
@@ -19,10 +19,10 @@
  * on those slots is the authenticated account. ENTER places an
  * object whose id is PROTO_PLAYER_OBJECT_BASE plus that account.
  * With flush off, LEAVE destroys that entity. With flush
- * objects or flush on, LEAVE keeps it so the account component
- * can be stored.
+ * on, LEAVE keeps it so the account component
+ * can be stored. The value objects is not accepted.
  *
- * ruleset5 publishes a move only when the destination cell
+ * ruleset6 publishes a move only when the destination cell
  * exists, is not terrain_id PROTO_TERRAIN_WATER (1) or
  * PROTO_TERRAIN_MOUNTAIN (5), and is not occupied by another
  * entity that has a position. Coast, plains, and forest are
@@ -34,7 +34,7 @@
  * KICK, DESTROY, CREATE, and MODIFY_TERRAIN are game-master
  * actions. The login kind arrives on the ENTER annex
  * proto_enter.reserved0 and stays on the player until LEAVE.
- * It is not an OBJ5 component. A client command carries
+ * It is not an OBJ6 component. A client command carries
  * token_len 1..PROTO_RESUME_TOKEN_MAX and that many bytes in
  * resume_token. Bytes past token_len are 0. token_len 0 is
  * illegal on a PROTO_VIEW_COMMAND. ENTER and LEAVE are queued
@@ -75,14 +75,14 @@
 #define PROTO_ACTION_A 6u /* left, -x */
 #define PROTO_ACTION_S 7u /* down, -y */
 #define PROTO_ACTION_D 8u /* right, +x */
-#define PROTO_ACTION_HARVEST 9u /* ruleset5, entity in target_id */
-#define PROTO_ACTION_DEPOSIT 10u /* ruleset5, carried item in target_id; x and y are 0 */
-#define PROTO_ACTION_KICK 11u /* ruleset5 game master; cell in x, y */
-#define PROTO_ACTION_DESTROY 12u /* ruleset5 game master; cell in x, y */
-#define PROTO_ACTION_CREATE 13u /* ruleset5 game master; cell in x, y; designation in target_id */
-#define PROTO_ACTION_MODIFY_TERRAIN 14u /* ruleset5 game master; cell in x, y; terrain in target_id */
-#define PROTO_ACTION_PICKUP 15u /* ruleset5; ground item in target_id; cell in x, y */
-#define PROTO_ACTION_DROP 16u /* ruleset5; carried item in target_id; cell in x, y */
+#define PROTO_ACTION_HARVEST 9u /* ruleset6, entity in target_id */
+#define PROTO_ACTION_DEPOSIT 10u /* ruleset6, carried item in target_id; x and y are 0 */
+#define PROTO_ACTION_KICK 11u /* ruleset6 game master; cell in x, y */
+#define PROTO_ACTION_DESTROY 12u /* ruleset6 game master; cell in x, y */
+#define PROTO_ACTION_CREATE 13u /* ruleset6 game master; cell in x, y; designation in target_id */
+#define PROTO_ACTION_MODIFY_TERRAIN 14u /* ruleset6 game master; cell in x, y; terrain in target_id */
+#define PROTO_ACTION_PICKUP 15u /* ruleset6; ground item in target_id; cell in x, y */
+#define PROTO_ACTION_DROP 16u /* ruleset6; carried item in target_id; cell in x, y */
 /* Offered to a game master while game.conf simulation_trace is on.
  * TRACE_MODE target_id is 0 off, 1 unfiltered, 2 on-for-entity.
  * TRACE_TARGET target_id is the actor or entity to keep. Zero is

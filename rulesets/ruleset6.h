@@ -3,8 +3,9 @@
  * rulesets/ruleset_contract.h. docs/architecture/ruleset6.md.
  *
  * load accepts one STR6 file. Its cells section is MAP6 version 1.
- * Its entity section is OBJ6 version 1. Component records match
- * OBJ5. world_gen is copied from the cells header and is not
+ * Its entity section is OBJ6 version 1. Each entity is a
+ * proto_obj6_entity prefix and PROTO_COMP_* records. world_gen
+ * is copied from the cells header and is not
  * changed. A cell write stores the current sim_tick in that
  * cell's watermark. The published image is the whole world.
  * Communication extracts the 9 by 9. The snapshot ruleset_id is 6.

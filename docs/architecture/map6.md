@@ -6,7 +6,7 @@ Frame bytes for the ruleset 6 store and the wire window. Policy is `ruleset/docs
 
 `PROTO_MAP6_SIDE_MAX` is 200. `PROTO_MAP6_CELL_CAP` is 40000. A larger side fails the ruleset load. The prepared test world is 200×200.
 
-The memfd image is the whole world: `proto_map6_chunk` (40 bytes), then `cell_count` cells of 24 bytes, then `PROTO_MAP5_OBJECT_CAP` (256) `proto_map_object` slots, then `proto_map5_tail`, `proto_map5_pub` records, `proto_map5_result` records, one `proto_map5_affords` block, one `proto_map5_cargos` block, and one `proto_map5_publish`. Those are the current symbol names. `cell_count` is at offset 28. `proto_map_chunk.cell_count` is at offset 20. Do not read one through the other header. In the file, the word after `cell_count` is `objects_reserved` and is 0. The live cache reuses that word as the positioned-object count. `world_gen` is at offset 16 and a tick does not change it. A cell watermark is the `sim_tick` of the last write. Terrain 0 is not used in a world store. The affordance block, the cargo block, and the result records are not in the STR6 file.
+The memfd image is the whole world: `proto_map6_chunk` (40 bytes), then `cell_count` cells of 24 bytes, then `PROTO_MAP6_OBJECT_CAP` (256) `proto_map_object` slots, then `proto_map6_tail`, `proto_map6_pub` records, `proto_map6_result` records, one `proto_map6_affords` block, one `proto_map6_cargos` block, and one `proto_map6_publish`. `cell_count` is at offset 28. `proto_map_chunk.cell_count` is at offset 20. Do not read one through the other header. In the file, the word after `cell_count` is `objects_reserved` and is 0. The live cache reuses that word as the positioned-object count. `world_gen` is at offset 16 and a tick does not change it. A cell watermark is the `sim_tick` of the last write. Terrain 0 is not used in a world store. The affordance block, the cargo block, and the result records are not in the STR6 file.
 
 The wire snapshot is not that image. After `proto_view_snapshot` comes `proto_view6_window` (32 bytes: origin, publisher, `world_gen`). There is no geometry-id field. Then 81 `proto_map6_cell` records (`PROTO_VIEW6_SIDE` 9, center 4). Origin is the world coordinate of local (0,0) and may be negative. A cell outside the map is terrain 0 and watermark 0. Publisher is 0 for a player and the actor id for an agent body. Then `object_count` `proto_map_object` records (40 bytes each). Then the name table (`proto_view_names`, then each name). Then the affordance sets. The wire omits another actor's entire DEPOSIT, KICK, DESTROY, CREATE, MODIFY_TERRAIN, PAUSE, UNPAUSE, TRACE_MODE, and TRACE_TARGET action. The owning account still receives its own deposit targets. Then that account's cargo section. Contained items stay out of the object list and the name table. `PROTO_VIEW_MORE` stays set until the final frame of a multi-chunk view. The receiver does not treat the map complete until the flag clears. The record sizes are `docs/architecture/view-schema.md`.
 
@@ -18,7 +18,7 @@ Built. Communication writes one local belief map per login. The flag, the file, 
 
 Team fan-out of viewports is built. It is `message/docs/architecture/team-maps.md`. The message process stores no map.
 
-`family_id` is still on the identity record and is written 0. It is not a family, and this cut does not remove the field. Do not strip it in a Ruleset 5 edit.
+`family_id` is still on the identity record and is written 0. It is not a family, and this cut does not remove the field.
 
 ## Persistence (`flush`)
 
