@@ -35,8 +35,21 @@ enum proto_control_opcode {
 	PROTO_CONTROL_RESTART_AGENT = 12,
 	/* Tells the message process to re-read team and team_member.
 	 * It does not stop the game. */
-	PROTO_CONTROL_RELOAD_TEAMS = 13
+	PROTO_CONTROL_RELOAD_TEAMS = 13,
+	/* Not a catalog opcode string. The accept thread reads one
+	 * game config file and replies on this socket. It does not
+	 * enqueue the request and does not set opcode. */
+	PROTO_CONTROL_READ_CONFIG = 14
 };
+
+/* Reply type on the same socket. These are not request opcodes.
+ * 0 is followed by the file bytes. 1 is an empty body: the file
+ * is missing, too large, or not this host's game. 2 is an empty
+ * body: the actor is not an application admin. */
+#define PROTO_CONTROL_CONF_OK 0u
+#define PROTO_CONTROL_CONF_UNAVAILABLE 1u
+#define PROTO_CONTROL_CONF_REFUSED 2u
+#define PROTO_CONTROL_CONF_MAX 65536u
 
 /* catalog_id is the core.catalog row PHP just wrote.
  * CREATE carries the four names. Start, stop, restart, and delete
@@ -48,6 +61,9 @@ enum proto_control_opcode {
  * and restart-agent send the name lengths as 0. Wire values 8 and 9
  * are refused. reload-teams is 13. It asks the message process to
  * re-read team tables and does not stop the game.
+ * read-config is 14. It is not a catalog opcode string. Name
+ * lengths are 0. The master replies on this socket with the file
+ * bytes and does not set opcode.
  * key is the shared secret, compared in full. It is not a
  * proto_token and it has no account id.
  * actor_user_id is the core.users id of the person who asked.
