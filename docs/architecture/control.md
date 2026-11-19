@@ -21,6 +21,7 @@ These are the catalog opcode strings. On the wire they are
 `proto_control_opcode` in `control/control.h`: create 1, start 2,
 stop 3, restart 4, delete 5, create-agent 6, delete-agent 7,
 start-agent 10, stop-agent 11, restart-agent 12, reload-teams 13.
+`read-config` is 14. It is not a catalog opcode string.
 `create-family` and `delete-family` are gone. Wire values 8 and 9
 stay unused and are refused. The first five are application admin
 only. Create-agent and delete-agent may also be sent by a game
@@ -33,6 +34,16 @@ as 0. `reload-teams` sends them as 0 as well.
 The daemon re-checks the role in `core` and the catalog state
 before it acts. `actor_user_id` 0 is refused. A role that does not
 match clears `opcode` and does not mark the game failed.
+
+`read-config` sends the name lengths as 0. PHP does not write
+`opcode`. It keeps the socket open and reads one reply frame. Reply
+type 0 is followed by the file bytes, at most 65536. Type 1 is an
+empty body when the file is missing, too large, or not this host's
+game. Type 2 is an empty body when the actor is not an application
+admin. The accept thread answers it. The request is not queued, no
+child is signaled, and no catalog column changes. A bad peer, a bad
+key, or any other existing refusal still closes with no reply. A
+type outside this set, including 8 and 9, is still refused.
 
 A message is a `proto_frame` with magic `PROTO_CONTROL_MAGIC`
 (`CTL1`), version `PROTO_LAYOUT_VERSION`, and `nbytes` set to the
