@@ -12,7 +12,7 @@ MAP6 header (40 bytes) adds `world_gen` (constant world-instance identity).
 MAP6 cell is 24 bytes: x, y, terrain_id, flags, watermark (sim_tick of last write).
 The entity prefix is 12 bytes (`PROTO_OBJ6_ENTITY_BYTES`, `proto_obj6_entity`): `object_id`, `comp_count`, `reserved`. A component is `uint16 type`, `uint16 size`, then `size` payload bytes padded up to a multiple of 4. The types are position (1), kind (2), name (3), quantity (4), capacity (5), inventory (6), account (7), vitals (8, `PROTO_COMP_VITALS`), and identity (9, `PROTO_COMP_IDENTITY`). Vitals and identity travel together. A hall, an item, and a corpse store neither.
 
-The published cache keeps `PROTO_MAP6_OBJECT_CAP` (256) object slots. After those slots the trailer is `proto_map6_tail`, then `proto_map6_pub`, `proto_map6_result`, one `proto_map6_affords`, one `proto_map6_cargos`, and one `proto_map6_publish`. The layout is `docs/architecture/map6.md`.
+The published cache keeps `PROTO_MAP6_OBJECT_CAP` (512) object slots. After those slots the trailer is `proto_map6_tail`, then `proto_map6_pub`, `proto_map6_result`, one `proto_map6_affords`, one `proto_map6_cargos`, and one `proto_map6_publish`. The layout is `docs/architecture/map6.md`.
 
 terrain_id 0 is reserved for belief maps and means “never observed.” World stores never use it.
 

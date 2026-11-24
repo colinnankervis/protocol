@@ -238,10 +238,10 @@ typedef struct proto_comp_hdr {
  * positioned objects. The trailer starts after this many
  * proto_map_object records, not after object_count.
  */
-#define PROTO_MAP6_OBJECT_CAP 256u
+#define PROTO_MAP6_OBJECT_CAP 512u
 
 /* Result records kept for one published tick. */
-#define PROTO_MAP6_RESULT_CAP 256u
+#define PROTO_MAP6_RESULT_CAP 512u
 
 /* Cache trailer header. proto_map6_pub[PROTO_MAP6_OBJECT_CAP]
  * follows, then proto_map6_result[PROTO_MAP6_RESULT_CAP], then
@@ -276,7 +276,7 @@ typedef struct proto_comp_hdr {
  * kind 1 is a delta. Communication copies ops onto
  * PROTO_VIEW_DELTA and does not read the codes.
  */
-#define PROTO_MAP6_AFFORD_ACTORS 128u
+#define PROTO_MAP6_AFFORD_ACTORS 256u
 #define PROTO_MAP6_AFFORD_ACTIONS 16u
 #define PROTO_MAP6_AFFORD_TARGETS 8u
 typedef struct proto_map6_tail {
@@ -362,7 +362,7 @@ typedef struct proto_map6_affords {
 /* ECS_INV_CAP. Not a new cap. */
 #define PROTO_MAP6_CARGO_CAP 8u
 /* Cap on packs. A player always has one. A unit has one after it has held an item. */
-#define PROTO_MAP6_CARGO_PACKS 128u
+#define PROTO_MAP6_CARGO_PACKS 256u
 
 typedef struct proto_map6_cargo_item {
 	uint64_t object_id;
@@ -424,21 +424,21 @@ _Static_assert(offsetof(struct proto_map6_result, agent_version) == 112u,
 _Static_assert(sizeof(struct proto_afford_target) == 16u, "afford target");
 _Static_assert(sizeof(struct proto_map6_afford_action) == 136u, "afford action");
 _Static_assert(sizeof(struct proto_map6_afford_actor) == 2192u, "afford actor");
-_Static_assert(sizeof(struct proto_map6_affords) == 280584u, "afford block");
-_Static_assert(PROTO_MAP6_AFFORD_ACTORS == 128u, "afford actors");
+_Static_assert(sizeof(struct proto_map6_affords) == 561160u, "afford block");
+_Static_assert(PROTO_MAP6_AFFORD_ACTORS == 256u, "afford actors");
 _Static_assert(sizeof(struct proto_map6_cargo_item) == 56u, "cargo item");
 _Static_assert(offsetof(struct proto_map6_cargo_item, name) == 20u, "cargo name");
 _Static_assert(sizeof(struct proto_map6_cargo_pack) == 464u, "cargo pack");
 _Static_assert(offsetof(struct proto_map6_cargo_pack, items) == 16u, "cargo items");
-_Static_assert(sizeof(struct proto_map6_cargos) == 59400u, "cargo block");
+_Static_assert(sizeof(struct proto_map6_cargos) == 118792u, "cargo block");
 _Static_assert(offsetof(struct proto_map6_cargos, packs) == 8u, "cargo packs");
 _Static_assert(sizeof(struct proto_map6_publish) == 8224u, "publish block");
 _Static_assert(offsetof(struct proto_map6_publish, base_world_version) == 8u,
 	       "publish base");
 _Static_assert(offsetof(struct proto_map6_publish, ops) == 32u, "publish ops");
 _Static_assert(PROTO_MAP6_CARGO_CAP == 8u, "cargo cap");
-_Static_assert(PROTO_MAP6_CARGO_PACKS == 128u, "cargo packs cap");
-_Static_assert(PROTO_MAP6_OBJECT_CAP == 256u, "map6 object slots");
+_Static_assert(PROTO_MAP6_CARGO_PACKS == 256u, "cargo packs cap");
+_Static_assert(PROTO_MAP6_OBJECT_CAP == 512u, "map6 object slots");
 
 /* STR6 store. Section 1 is a MAP6 cells image. Section 2 is an
  * OBJ6 entity image. The live ruleset accepts this magic.
