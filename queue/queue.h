@@ -119,6 +119,11 @@
  * close a socket.
  */
 #define PROTO_ACTION_DEATH 23u
+/* Ruleset 6. An item id held by a hall, a dead player, or a dead
+ * unit within Chebyshev 1. The item moves into the actor's pack.
+ * x and y are 0. A living pack is not a source.
+ */
+#define PROTO_ACTION_WITHDRAW 24u
 
 /* Counted prefix of resume_token. A client command is 1..this. */
 #define PROTO_RESUME_TOKEN_MAX 64u
