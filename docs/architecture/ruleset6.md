@@ -23,7 +23,7 @@ terrain_id 0 is reserved for belief maps and means “never observed.” World s
 
 ## Phase 1 — Viewport extraction (built)
 
-Communication extracts a centered 9×9 (indices 0–8, actor at local (4,4)). Origin/offset may be negative. Cells outside the world are empty (terrain_id 0). Snapshots carry origin/offset, publisher tag, world_gen, and per-cell watermarks. Viewport-only consumption remains a supported mode.
+Communication extracts a centered 9×9 (indices 0–8, actor at local (4,4)). A carried player or agent is centered on the positioned holder. Origin/offset may be negative. Cells outside the world are empty (terrain_id 0). Snapshots carry origin/offset, publisher tag, world_gen, and per-cell watermarks. Viewport-only consumption remains a supported mode.
 
 ## Phase 2 — Local belief maps (built)
 

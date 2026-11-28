@@ -118,10 +118,15 @@ typedef struct proto_map_cell {
  * account for a player and the unit actor id for a caste unit.
  * caste_id is caste.id, or 0 when the body is not a caste unit.
  * flags bit 0 is PROTO_OBJECT_TAKES_ONE. A hall sets it when the
- * hall will take one more quantity-1 item. Other objects leave it 0.
+ * hall will take one more quantity-1 item. flags bit 1 is
+ * PROTO_OBJECT_CARRIED. A carried player or agent is published
+ * at the positioned holder's cell so the view can center there.
+ * The body does not occupy that cell. A positioned object leaves
+ * both bits clear unless it takes one more item.
  */
 enum proto_object_flags {
-	PROTO_OBJECT_TAKES_ONE = 1u
+	PROTO_OBJECT_TAKES_ONE = 1u,
+	PROTO_OBJECT_CARRIED = 2u
 };
 
 typedef struct proto_map_object {
@@ -247,9 +252,10 @@ typedef struct proto_comp_hdr {
  * follows, then proto_map6_result[PROTO_MAP6_RESULT_CAP], then
  * one proto_map6_affords block, then one proto_map6_cargos
  * block. pub_count and result_count are the live prefixes. A
- * pub record is a positioned entity. quantity or capacity is
+ * pub record is a positioned entity, or a carried player or
+ * agent at the positioned holder's cell. quantity or capacity is
  * INT32_MIN when that component is absent. account_id is 0
- * when the entity is not a player. Contained items have no
+ * when the entity is not a player. Other contained items have no
  * position and are absent here and from the object array.
  *
  * The affordance block is a derived cache, not world state. It
@@ -268,8 +274,9 @@ typedef struct proto_comp_hdr {
  * cache, not part of the STR6 file. A pack's account_id
  * is the actor id. For a player that id is the account. A unit
  * pack uses the unit actor id and appears once that body has
- * held an item. A hall has no pack. Items in a pack are contained
- * entities and are absent from the object array and from proto_map6_pub.
+ * held an item. A hall has no pack. A carried player or agent is
+ * the object-array exception above. Every other contained item
+ * is absent from the object array and from proto_map6_pub.
  *
  * proto_map6_publish follows the cargo block. It is derived
  * cache, not part of the STR6 file. kind 0 is a full snapshot.
