@@ -584,7 +584,9 @@ typedef struct proto_view_result {
 
 /* Ruleset 6 window. It follows the snapshot or delta header and
  * is absent on every other ruleset. origin is the world coordinate
- * of local (0,0). The actor sits at local (4,4). publisher is 0
+ * of local (0,0). The actor sits at local (4,4). A carried player
+ * or agent sits at the positioned holder's cell; a holder with no
+ * cell walks outward until one has a cell. publisher is 0
  * for a player and the actor id for an agent body. A snapshot then
  * carries cell_count proto_map6_cell records (the 9 by 9, world
  * coordinates, terrain_id 0 and watermark 0 outside the map).
