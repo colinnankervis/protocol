@@ -17,7 +17,7 @@
 #include "rulesets/ruleset_contract.h"
 #include "view/view.h"
 
-#define RULESET6_KIND_DEER 10u
+#define RULESET6_KIND_DEER 51u
 #define RULESET6_KIND_MEAT 11u
 #define RULESET6_KIND_HALL 20u
 #define RULESET6_KIND_PLAYER 30u
