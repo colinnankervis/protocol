@@ -9,7 +9,7 @@ The simulation daemon is the mechanism. A ruleset is the policy: the map, the ph
 - Keep the interface in protocol. `rulesets/ruleset_contract.h` is the contract. A ruleset includes it. The server, the client, and the agent do not define a second copy.
 - Registration is data-driven and optional. The entry point is `sim_rulesetN_export`. The live name is `ruleset6` (`sim_ruleset6_export`). A process that wants a ruleset calls that function. There is no constructor and no linker-only table. A build that does not link the library does not register it. A later ruleset is another export beside that call.
 - Hide private state. `load` stores an opaque pointer. Callers pass that pointer to `apply`. They do not read the ruleset's own fields. The dependency arrow points only from the ruleset to protocol records (`proto_action`, `proto_map_chunk`). A protocol header does not include a ruleset.
-- Version the contract. `SIM_RULESET_VERSION` is 2. `sim_ruleset.version` carries that value. A caller refuses a different version. The version is the shape of this struct, not the snapshot's ruleset id.
+- Version the contract. `SIM_RULESET_VERSION` is 3. `sim_ruleset.version` carries that value. A caller refuses a different version. The version is the shape of this struct, not the snapshot's ruleset id.
 - Each ruleset lives in its own static library. That library exports only its `sim_rulesetN_export` function. `rulesets/ruleset6.h` declares `sim_ruleset6_export` and includes `rulesets/ruleset_contract.h`. The header does not define a second struct. A later ruleset adds its own header and its own export.
 
 The same export is what a static link calls today and what a later `dlopen` would resolve. The loader needs that one name.
@@ -28,6 +28,12 @@ The same export is what a static link calls today and what a later `dlopen` woul
 - `save_result` runs after that write. `ok` is 0 when the write failed, and the ruleset keeps the cells and the entities dirty so the next `save` tries the whole file again.
 
 There is no second query on this contract.
+
+## Generate
+
+`generate` is on `struct sim_ruleset`. It does not read or write the live world. `seed` and `leaf_index` feed the hash. `paint` is 100 bytes, one per coarse cell, row-major, or NULL. A byte of 0 is unpainted. Bytes 1 through 5 are water, desert, plains, forest, and mountain. Terrain 2 is desert. The macro remains `PROTO_TERRAIN_COAST`. NULL `paint` is the noise fill. Each of `north`, `east`, `south`, and `west` is 200 terrain bytes or NULL. The function returns 0 and a STR6 buffer the caller frees. A bad argument returns negative and leaves the buffer NULL.
+
+`map_creator` calls it to write a leaf file. Simulation does not call it yet. The background fill is `simulation/docs/architecture/simulation-daemon.md`. The fill rules are `ruleset/docs/architecture/map6.md`. A file that exists is loaded and is not generated again.
 
 ## View
 

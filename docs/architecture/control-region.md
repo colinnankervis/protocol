@@ -279,3 +279,9 @@ Open
   in `region.h`.
 - A map that appears after ready is not part of this version.
   `map_count` and the sizes stay as they were at publish.
+- The unbuilt scaffold is `docs/architecture/scaffold.md`. It keeps
+  this region's size. Fd 9 is one queue slab and fd 16 is one
+  scaffold. The leaf count is an array in each file. Fd 5 is not
+  used in that phase. `map[0].nbytes` becomes the scaffold length.
+  Per-leaf `sequence`, `present`, and `front` live in the scaffold,
+  not in `front_offset`.
