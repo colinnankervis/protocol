@@ -70,7 +70,8 @@ enum proto_view_type {
 	PROTO_VIEW_BUNDLE = 18, /* comm -> peer; proto_view_bundle, then entries */
 	PROTO_VIEW_COMMANDS = 19, /* worker -> comm; proto_view_commands, then entries */
 	/* System channel. None of these records carries an actor_id.
-	 * ACCOUNT is sent only when the belief-map flag is set.
+	 * ACCOUNT follows HELLO when a belief map was opened or this
+	 * login has a team name.
 	 * MAP_REQUEST nbytes 0 asks for a full image.
 	 */
 	PROTO_VIEW_ACCOUNT = 20,
@@ -728,13 +729,20 @@ _Static_assert(offsetof(struct proto_gm_admin, script) == 76u, "gm script");
 _Static_assert(sizeof(struct proto_gm_reply) == 520u, "gm reply");
 _Static_assert(offsetof(struct proto_gm_reply, text) == 8u, "gm text");
 
-/* Sent after HELLO when the account's belief-map flag is set.
- * belief_map is 1. The reserved fields are 0. A clear flag omits
- * the frame. This record has no actor_id.
+#define PROTO_TEAM_NAME_MAX 64u
+
+/* Sent after HELLO when a belief map was opened, or when this login
+ * has a team name. belief_map is 1 only when a cache was opened.
+ * team_len 0 is this 8-byte frame. A team name is team_len bytes
+ * after this struct, 1 through PROTO_TEAM_NAME_MAX, and nbytes is
+ * 8 plus team_len. Those bytes are printable ASCII. reserved1 and
+ * reserved2 are 0. belief_map 0 with team_len 0 is not a frame.
+ * A clear flag with no team omits the frame. This record has no
+ * actor_id.
  */
 typedef struct proto_view_account {
 	uint8_t belief_map;
-	uint8_t reserved0;
+	uint8_t team_len;
 	uint16_t reserved1;
 	uint32_t reserved2;
 } proto_view_account;
@@ -775,6 +783,20 @@ typedef struct proto_view_map_delta {
 } proto_view_map_delta;
 
 _Static_assert(sizeof(struct proto_view_account) == 8u, "account frame");
+
+/* 1 when every byte is printable ASCII and len is in range. */
+static inline int proto_team_name_ok(const uint8_t *bytes, uint8_t len)
+{
+	uint8_t i;
+
+	if (bytes == NULL || len == 0 || len > PROTO_TEAM_NAME_MAX)
+		return 0;
+	for (i = 0; i < len; i++) {
+		if (bytes[i] < 0x20 || bytes[i] > 0x7e)
+			return 0;
+	}
+	return 1;
+}
 _Static_assert(sizeof(struct proto_view_map_request) == 24u, "map request");
 _Static_assert(offsetof(struct proto_view_map_request, watermark) == 8u,
 	       "map request watermark");
