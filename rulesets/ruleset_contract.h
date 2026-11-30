@@ -12,7 +12,7 @@
 #include "map/map.h"
 #include "queue/queue.h"
 
-#define SIM_RULESET_VERSION 2u
+#define SIM_RULESET_VERSION 3u
 
 struct sim_ruleset {
 	uint32_t version;
@@ -37,6 +37,16 @@ struct sim_ruleset {
 	void (*set_persist)(int mode);
 	int (*save)(void *state, unsigned char **bytes, size_t *nbytes);
 	void (*save_result)(int ok);
+	/* Does not read the live world. paint is 100 coarse bytes,
+	 * row-major, or NULL for the noise fill. 0 is unpainted.
+	 * 1..5 are terrain. Each edge is SIDE_MAX bytes or NULL.
+	 * *bytes is a STR6 the caller frees. 0 on success.
+	 */
+	int (*generate)(uint64_t seed, uint32_t leaf_index,
+			const uint8_t *paint,
+			const uint8_t *north, const uint8_t *east,
+			const uint8_t *south, const uint8_t *west,
+			unsigned char **bytes, size_t *nbytes);
 };
 
 #endif

@@ -28,9 +28,12 @@ World flush is `ruleset/docs/architecture/ruleset6.md`. `0` is off, `1` is on, a
 
 A delta still names base_world_version. It applies only inside the geometry the receiver holds. A mismatch requests a full snapshot.
 
+## Scaffold (unbuilt)
+
+A later process shares one scaffold memfd of Ruleset 6 leaves and one queue-slab memfd. Each leaf image is the MAP6 cache this note already defines, side 200. The wire snapshot stays the 9×9 above. Layout, descriptors, and the leaf index are `docs/architecture/scaffold.md`. Belief files per seen leaf are `communication/docs/architecture/map6.md`.
+
 ## Out of scope for this cut
 
 - Desire and intent routing. Team viewport fan-out is `message/docs/architecture/team-maps.md`.
 - Designation-based expiry of remembered objects (future; per-cell watermark supplies the data).
-- Map hierarchy and simulation subdivisions.
-- Geometry changes other than the header id (hex, spherical, etc. appear as distinct maps).
+- Geometry changes other than the header id (hex, spherical, etc. appear as distinct maps). The scaffold phase still stores MAP6 rectangles.
