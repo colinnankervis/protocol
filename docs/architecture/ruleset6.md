@@ -29,7 +29,7 @@ Communication extracts a centered 9×9 (indices 0–8, actor at local (4,4)). A 
 
 A per-account belief_map flag decides whether a belief map is allocated. Flag clear stays on the Phase 1 viewport path: no account frame and no system-channel bytes.
 
-The system channel carries no actor_id. `PROTO_VIEW_ACCOUNT` (type 20, 8 bytes) is sent after HELLO only when the flag is set. `PROTO_VIEW_MAP_REQUEST` (type 21) asks for the image. `nbytes` 0 means the receiver has no base. Otherwise the request is `world_gen`, the highest watermark the receiver has applied, and `have_base`.
+The system channel carries no actor_id. `PROTO_VIEW_ACCOUNT` (type 20) is sent after HELLO when a belief map was opened, or when the login has a team name. The struct is 8 bytes. `belief_map` is 1 only when a cache was opened. `team_len` 0 is that 8-byte frame. A team name is `team_len` printable ASCII bytes after the struct, and `nbytes` is 8 plus `team_len`. `belief_map` 0 with `team_len` 0 is not sent. A clear flag with no team omits the frame. `PROTO_VIEW_MAP_REQUEST` (type 21) asks for the image. `nbytes` 0 means the receiver has no base. Otherwise the request is `world_gen`, the highest watermark the receiver has applied, and `have_base`.
 
 The reply is a sequence of snapshot-style frames, `PROTO_VIEW_MAP_IMAGE` (type 22). Each frame is `proto_view_snapshot`, then `proto_view6_window` for that chunk’s origin, then that chunk’s cells and objects and the name table. `PROTO_VIEW_MORE` is set on every frame except the last. A delta, `PROTO_VIEW_MAP_DELTA` (type 23), names both `world_gen` and that highest watermark. A mismatch, a missing base, or an op list past `PROTO_DELTA_MAX` falls back to the chunked full snapshot.
 
