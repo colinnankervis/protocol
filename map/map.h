@@ -56,8 +56,7 @@
 #define PROTO_MAP_VERSION 2u
 
 /* terrain_id values. Movement into water or mountain is rejected.
- * Desert (terrain 2), plains, and forest are walkable. The macro
- * for terrain 2 remains PROTO_TERRAIN_COAST.
+ * Coast, plains, and forest are walkable.
  */
 #define PROTO_TERRAIN_WATER 1u
 #define PROTO_TERRAIN_COAST 2u
