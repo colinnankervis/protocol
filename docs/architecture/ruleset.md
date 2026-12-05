@@ -31,7 +31,7 @@ There is no second query on this contract.
 
 ## Generate
 
-`generate` is on `struct sim_ruleset`. It does not read or write the live world. `seed` and `leaf_index` feed the hash. `paint` is 100 bytes, one per coarse cell, row-major, or NULL. A byte of 0 is unpainted. Bytes 1 through 5 are water, desert, plains, forest, and mountain. Terrain 2 is desert. The macro remains `PROTO_TERRAIN_COAST`. NULL `paint` is the noise fill. Each of `north`, `east`, `south`, and `west` is 200 terrain bytes or NULL. The function returns 0 and a STR6 buffer the caller frees. A bad argument returns negative and leaves the buffer NULL.
+`generate` is on `struct sim_ruleset`. It does not read or write the live world. `seed` and `leaf_index` feed the hash. `paint` is 100 bytes, one per coarse cell, row-major, or NULL. A byte of 0 is unpainted. Bytes 1 through 5 are water, coast, plains, forest, and mountain. NULL `paint` is the noise fill. Each of `north`, `east`, `south`, and `west` is 200 terrain bytes or NULL. The function returns 0 and a STR6 buffer the caller frees. A bad argument returns negative and leaves the buffer NULL.
 
 `map_creator` calls it to write a leaf file. Simulation does not call it yet. The background fill is `simulation/docs/architecture/simulation-daemon.md`. The fill rules are `ruleset/docs/architecture/map6.md`. A file that exists is loaded and is not generated again.
 
