@@ -33,8 +33,8 @@ enum proto_control_opcode {
 	PROTO_CONTROL_START_AGENT = 10,
 	PROTO_CONTROL_STOP_AGENT = 11,
 	PROTO_CONTROL_RESTART_AGENT = 12,
-	/* Tells the message process to re-read team and team_member.
-	 * It does not stop the game. */
+	/* 13 was reload-teams. It stays unused so read-config keeps 14.
+	 * The master refuses it. */
 	PROTO_CONTROL_RELOAD_TEAMS = 13,
 	/* Not a catalog opcode string. The accept thread reads one
 	 * game config file and replies on this socket. It does not
@@ -59,8 +59,8 @@ enum proto_control_opcode {
  * Create-agent and delete-agent put the agent name in config_name
  * and send the other name lengths as 0. Start-agent, stop-agent,
  * and restart-agent send the name lengths as 0. Wire values 8 and 9
- * are refused. reload-teams is 13. It asks the message process to
- * re-read team tables and does not stop the game.
+ * are refused. Wire value 13 was reload-teams. It stays unused and
+ * is refused, so read-config keeps 14.
  * read-config is 14. It is not a catalog opcode string. Name
  * lengths are 0. The master replies on this socket with the file
  * bytes and does not set opcode.

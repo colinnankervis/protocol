@@ -10,7 +10,9 @@
  * viewport. type 2 is chat. type 3 is a desire, type 4 is an
  * inspect, and type 5 is an inspect request. Those payloads are
  * proto_msg_chat_dest and then the public record, unchanged.
- * team_id selects the member list for a viewport. reserved is 0.
+ * type 6 is a subscribe. Its payload is proto_msg_subscribe.
+ * team_id in the header is the team for a viewport or a subscribe.
+ * team_id 0 on a subscribe removes that login. reserved is 0.
  *
  * The viewport payload begins with proto_msg_route and then
  * nobj proto_map_object records and nobj proto_msg_name records.
@@ -37,6 +39,7 @@
 #define PROTO_MSG_TYPE_DESIRE 3u
 #define PROTO_MSG_TYPE_INSPECT 4u
 #define PROTO_MSG_TYPE_INSPECT_REQUEST 5u
+#define PROTO_MSG_TYPE_SUBSCRIBE 6u
 
 #define PROTO_MSG_BYTES                                                        \
 	(PROTO_MSG_HEAD + (size_t)PROTO_MSG_SLOTS * (size_t)PROTO_MSG_SLOT)
@@ -97,11 +100,24 @@ typedef struct proto_msg_chat_dest {
 	uint64_t dest_id;
 } proto_msg_chat_dest;
 
+/* Communication posts this when a login's announced team changes.
+ * login_type is 1 or 2. login_id is that login. reserved is 0.
+ * The slot header carries the team. team_id 0 removes the login.
+ * Message does not forward this slot.
+ */
+typedef struct proto_msg_subscribe {
+	uint32_t login_type;
+	uint32_t reserved;
+	uint64_t login_id;
+} proto_msg_subscribe;
+
 _Static_assert(sizeof(struct proto_msg_ring) <= PROTO_MSG_HEAD, "msg ring head");
 _Static_assert(sizeof(struct proto_msg_slot) == 16u, "msg slot header");
 _Static_assert(sizeof(struct proto_msg_name) == 36u, "msg name");
 _Static_assert(sizeof(struct proto_msg_chat_dest) == 16u, "chat dest");
 _Static_assert(offsetof(struct proto_msg_chat_dest, dest_id) == 8u, "chat dest id");
+_Static_assert(sizeof(struct proto_msg_subscribe) == 16u, "subscribe");
+_Static_assert(offsetof(struct proto_msg_subscribe, login_id) == 8u, "subscribe id");
 _Static_assert(offsetof(struct proto_msg_ring, post) == 16u, "msg post");
 _Static_assert(offsetof(struct proto_msg_ring, max_occupancy) == 32u, "msg high water");
 _Static_assert(offsetof(struct proto_msg_ring, last_threshold) == 36u, "msg threshold");
