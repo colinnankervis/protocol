@@ -1,6 +1,6 @@
 # Scaffold
 
-Unbuilt. The built map is one memfd on fd 5. That layout stays `control-region.md` and `map6.md`. This note is the next shared map. It does not grow `struct proto_control_region` and it does not store a file descriptor in that region.
+The shared map is one scaffold memfd on fd 16 and one queue slab on fd 9. Fd 5 is unused. The control region does not grow and does not store a file descriptor. `map_count` stays 1.
 
 Simulation and communication both map the areas below. Message maps neither. The master creates the memfds and does not map them. Spawn of the descriptors is `master/docs/architecture/master-daemon.md`. What a leaf image means, and how a missing leaf is filled, is `ruleset/docs/architecture/map6.md`. How the workers publish and flush is `simulation/docs/architecture/simulation-daemon.md`. How a session stitches and remembers leaves is `communication/docs/architecture/map6.md`.
 
@@ -22,30 +22,25 @@ A master that has not learned the file length creates each memfd empty. Simulati
 
 `map[0].front_offset` is not a leaf cursor. Each leaf carries its own `sequence`, `present`, and `front` in the scaffold directory. Communication copies one leaf while that leaf's `sequence` is even and unchanged across the copy. It does not take the slot rwlock.
 
-## Scaffold file
+## On disk
 
-The file is sparse. `ftruncate` to the full length does not allocate pages. A leaf with `present` 0 is a hole.
+`map_creator` writes this file. Simulation reads it at startup and copies the geometry and the previews into the memfd. Communication does not open it.
 
-The header names the geometry:
+The store directory holds `scaffold` and `leaf/<index>.str`. `scaffold` is SCF6 (`proto_scaffold6_hdr` in `map/map.h`). It is not the memfd and it is not an STR6. The header is 24 bytes: magic, version, `side`, the seed, `leaves_wide`, `branch_tile`, and a reserved word. This phase writes `side` 200, `leaves_wide` 4, and `branch_tile` 2. One hundred terrain bytes follow for each leaf, in leaf-index order, coarse y=0 first. The leaf count is `leaves_wide` squared and is fixed at format time.
 
-- a magic and a version
-- the seed
-- `side`, which is 200 in this phase (`PROTO_MAP6_SIDE_MAX`)
-- `leaves_wide` and `leaves_high`. The leaf count is the product. It is fixed at format time.
-- the branch id of each leaf. A branch is a formatted set of leaves. It has no image and no queue in this phase.
-- the neighbor table. Degree is 4. An edge that leaves the grid stores a negative index. North, east, south, and west are the order.
+Neighbors are `(lx ± 1) mod leaves_wide` and `(ly ± 1) mod leaves_wide`. The file does not store a neighbor table. Branch id is `by * (leaves_wide / branch_tile) + bx` with `bx = lx / branch_tile` and `by = ly / branch_tile`. It is not stored. Images, sequence, present, front, and the owner stay out of this file.
 
-The directory is one record per leaf, in leaf-index order. The record holds `sequence`, `present` (0 or 1), and `front` (0, 1, or 2).
+## Scaffold memfd
 
-The images follow the directory. A leaf holds three page-aligned copies of one Ruleset 6 published image, the same MAP6 cache the built memfd holds for the whole world: the chunk, the cells, the object slots, and the `proto_map6_*` trailer. Affordances, cargo, and results stay in that cache and stay out of the STR6 file. The address of copy `which` of leaf `index` is
+Magic `SCM6` (`proto_scaffold_mem_hdr` in `map/map.h`), distinct from SCF6. The header is 40 bytes: magic, version, `side`, `leaves_wide`, `branch_tile`, `worker_count`, `seed`, `leaf_count`, `stride`, and `images_off`. This phase writes side 200, leaves_wide 4, branch_tile 2, worker_count 3, and leaf_count 16.
 
-`images_base + (index * 3 + which) * stride`
+Sixteen `proto_scaffold_leaf` records follow, 128 bytes each. A record holds `sequence` (even means stable), `present` (0 or 1), `front` (0, 1, or 2), `owner` (worker id), `phase` (0 idle, 1 local-complete), and the 100 preview bytes copied from the disk file.
 
-`stride` is the page-aligned length of one copy. `front` selects the published copy.
+The file is sparse. `ftruncate` to the full length does not allocate pages. A leaf with `present` 0 is a hole. Images start at `images_off`, page-aligned. Copy `which` of leaf `index` is at `images_off + (index * 3 + which) * stride`. `stride` is `proto_map6_image_bytes(40000)` rounded up to 4096. Cells in an image are leaf-local. `front` selects the published copy.
 
-Simulation is the only writer of an image. It writes the back copy. The leaf seqlock covers the `front` store. `present` is a release store after that publish, and an acquire load before a read. A reader that sees `present` 0 does not copy the image. Releasing a leaf clears `present` under the seqlock and punches the three copies.
+Simulation is the only writer of an image. It writes the back copy. The leaf seqlock covers the `front` store. A reader that sees `present` 0 does not copy the image. Changing `owner` does not clear `present`.
 
-The responsibility mask is an owner id per leaf in this same file. Simulation writes it. Communication reads an owner id only to wake that worker. The wake bytes live in the queue slab, which communication maps writable. The mask does not.
+Communication reads an owner id only to wake that worker. The wake bytes live in the queue slab.
 
 ## Coordinates
 
@@ -53,7 +48,7 @@ World coordinates stay Cartesian. Leaf `(lx, ly)` covers the square whose origin
 
 ## Queue slab
 
-Fd 9 is an array of `leaf_count` action queues. The slot layout is the existing `proto_action_queue`. Leaf `i` is record `i`. Many session threads enqueue. The worker that owns the leaf is the only reader. Session annexes (enter, capability, scan, say) stay on the session in the control region. Results stay on the session.
+Fd 9 is `proto_queue_slab`, magic `QSL6`. The header stores `leaf_count` and `worker_count`. Then three `proto_worker_wake` records (a process-shared mutex and cond). Then sixteen `proto_leaf_queue` records, each a process-shared mutex plus one `proto_action_queue`. Leaf `i` is record `i`. Many session threads enqueue. The worker that owns the leaf is the only reader. Session annexes (enter, capability, scan) stay on the session in the control region. Results stay in the leaf image.
 
 A command that reaches a leaf the actor has already left completes as a session-local status. Communication resubmits on the leaf the published cell names. That status is not a view result. The client and the agent do not see it.
 

@@ -39,7 +39,9 @@ struct sim_ruleset {
 	void (*save_result)(int ok);
 	/* Does not read the live world. paint is 100 coarse bytes,
 	 * row-major, or NULL for the noise fill. 0 is unpainted.
-	 * 1..5 are terrain. Each edge is SIDE_MAX bytes or NULL.
+	 * 1..5 are terrain. Each edge is 10 block types or NULL.
+	 * NULL means that side has no outside cells. A block type
+	 * is a land/water test and is not written into the leaf.
 	 * *bytes is a STR6 the caller frees. 0 on success.
 	 */
 	int (*generate)(uint64_t seed, uint32_t leaf_index,

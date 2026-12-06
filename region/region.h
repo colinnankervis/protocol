@@ -11,11 +11,13 @@
  *
  * ready is a plain uint32_t. Publish is a store-release and
  * observe is an acquire-load, both on that address. magic,
- * version, map_count, and map[i].nbytes for i < map_count are
- * written before publish and are not written again. This version
- * does not publish a map after ready. map[i].front_offset is the
- * exception: the simulation stores it under the seqlock after
- * ready. Zero means the base of the mapping.
+ * version, map_count, and map[0].nbytes are written before
+ * publish and are not written again. map_count stays 1.
+ * map[0].nbytes is the length of the scaffold memfd (fd 16).
+ * map[0].front_offset stays 0. Leaf sequence, present, front,
+ * and owner live in that memfd. Communication copies one leaf
+ * while that leaf's sequence is even and unchanged. It does
+ * not take map[0].lock. Fd 5 is unused.
  *
  * The locks are process-shared pthread objects in this mapping.
  * They are the host ABI, not a wire layout, and they are never
@@ -23,21 +25,13 @@
  * same libc. This header is compiled with _GNU_SOURCE, as the
  * server pair is.
  *
- * map[i] is the map memfd passed as fd 5+i. nbytes is the size
- * the simulation published. The communication daemon reads that
- * image by generation. It does not take map[i].lock.
+ * The queue slab is fd 9. Each leaf has one command queue.
+ * Communication enqueues under that leaf's mutex and signals
+ * wake[owner]. The owning worker is the reader.
  *
- * Each session is one player. That session's communication thread
- * is the only writer of its queue. The simulation world thread is
- * the only reader. A session mutex is never held together with
- * work_mu. Enqueue takes the session mutex, releases it, then
- * takes work_mu and signals work_cv. The world thread waits on
- * work_cv and only then takes a session mutex.
- * map[i].sequence is a seqlock. An odd value means a publish is
- * in progress. Communication copies one image when the value is
- * even and unchanged across the copy. The copy starts at
- * front_offset. It does not take map[i].lock. The simulation
- * publishes the current Front offset under that same protocol.
+ * Each session is one player. The session record holds the ENTER
+ * annex, the capability annexes, and the scan text. A session
+ * mutex is never held together with work_mu.
  * lock/lock.h is the later store-push claim table. It is not a
  * member of this struct.
  *
@@ -70,13 +64,9 @@
  */
 #define PROTO_CONTROL_REGION_SESSION_CAP 64u
 
-/* nbytes is the published size of one image in map memfd fd 5+index.
- * sequence is the map seqlock. lock is the map's rwlock. The
- * communication daemon does not take the rwlock to build a view.
- * front_offset is the start of the published image in that memfd.
- * Zero is the base, which is what a single image publishes.
- * The simulation stores it under the seqlock. It is not rewritten
- * as a second nbytes.
+/* map[0].nbytes is the scaffold memfd length. The leaf seqlock
+ * lives on the scaffold leaf record. lock is the slot rwlock.
+ * Communication does not take it. front_offset stays 0.
  */
 typedef struct proto_control_map_slot {
 	uint64_t nbytes;
@@ -153,6 +143,12 @@ _Static_assert(PROTO_CONTROL_REGION_MAGIC != PROTO_FOURCC('O', 'B', 'J', '6'),
 	       "distinct from OBJ6");
 _Static_assert(PROTO_CONTROL_REGION_MAGIC != PROTO_FOURCC('S', 'T', 'R', '6'),
 	       "distinct from STR6");
+_Static_assert(PROTO_CONTROL_REGION_MAGIC != PROTO_FOURCC('S', 'C', 'F', '6'),
+	       "distinct from SCF6");
+_Static_assert(PROTO_CONTROL_REGION_MAGIC != PROTO_FOURCC('S', 'C', 'M', '6'),
+	       "distinct from SCM6");
+_Static_assert(PROTO_CONTROL_REGION_MAGIC != PROTO_FOURCC('Q', 'S', 'L', '6'),
+	       "distinct from QSL6");
 _Static_assert(PROTO_CONTROL_REGION_MAGIC != PROTO_FOURCC('L', 'C', 'K', '1'),
 	       "distinct from LCK1");
 _Static_assert(PROTO_CONTROL_REGION_MAGIC != PROTO_FOURCC('Q', 'U', 'E', '1'),
