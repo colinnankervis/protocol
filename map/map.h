@@ -49,6 +49,9 @@
 #include "queue/queue.h"
 
 #include <stddef.h>
+#include <stdint.h>
+#include <string.h>
+#include <pthread.h>
 
 /* Chunk version logged at startup. The shared layout version in
  * common.h stays 1.
@@ -557,5 +560,220 @@ _Static_assert(offsetof(struct proto_map6_cell, flags) == 12u, "map6 cell flags"
 _Static_assert(offsetof(struct proto_map6_cell, watermark) == 16u, "map6 watermark");
 _Static_assert(sizeof(struct proto_obj6_chunk) == 24u, "obj6 chunk");
 _Static_assert(PROTO_MAP6_CELL_CAP == 40000u, "map6 cell cap");
+
+/* Disk scaffold. This is the file named scaffold in the store
+ * directory. It is not the scaffold memfd and it is not an STR6.
+ * Images, sequence, present, front, and the owner stay out of it.
+ * Neighbors are computed from leaves_wide. Branch id is computed
+ * from branch_tile. Previews follow this header: leaves_wide
+ * squared records of PROTO_SCAFFOLD6_PREVIEW terrain bytes, leaf
+ * index ly * leaves_wide + lx, coarse y = 0 first.
+ */
+#define PROTO_SCAFFOLD6_MAGIC PROTO_FOURCC('S', 'C', 'F', '6')
+#define PROTO_SCAFFOLD6_VERSION 1u
+#define PROTO_SCAFFOLD6_PREVIEW 100u
+
+typedef struct proto_scaffold6_hdr {
+	uint32_t magic;
+	uint16_t version;
+	uint16_t side;
+	uint64_t seed;
+	uint16_t leaves_wide;
+	uint16_t branch_tile;
+	uint32_t reserved;
+} proto_scaffold6_hdr;
+
+_Static_assert(sizeof(struct proto_scaffold6_hdr) == 24u, "scaffold6 header");
+_Static_assert(offsetof(struct proto_scaffold6_hdr, magic) == 0u, "scaffold6 magic");
+_Static_assert(offsetof(struct proto_scaffold6_hdr, version) == 4u, "scaffold6 version");
+_Static_assert(offsetof(struct proto_scaffold6_hdr, side) == 6u, "scaffold6 side");
+_Static_assert(offsetof(struct proto_scaffold6_hdr, seed) == 8u, "scaffold6 seed");
+_Static_assert(offsetof(struct proto_scaffold6_hdr, leaves_wide) == 16u, "scaffold6 wide");
+_Static_assert(offsetof(struct proto_scaffold6_hdr, branch_tile) == 18u, "scaffold6 tile");
+_Static_assert(offsetof(struct proto_scaffold6_hdr, reserved) == 20u, "scaffold6 reserved");
+_Static_assert(PROTO_SCAFFOLD6_PREVIEW == 100u, "scaffold6 preview");
+
+/* Scaffold memfd. Distinct from the SCF6 disk file. Simulation
+ * writes it. Communication maps it read-only. map[0].nbytes is
+ * the length of this file. map[0].front_offset stays 0. Each
+ * leaf has its own sequence, present, front, and owner.
+ * Images are leaf-local MAP6 caches. World coordinates are
+ * local plus (lx * side, ly * side).
+ */
+#define PROTO_SCAFFOLD_MEM_MAGIC PROTO_FOURCC('S', 'C', 'M', '6')
+#define PROTO_SCAFFOLD_MEM_VERSION 1u
+#define PROTO_SCAFFOLD_PAGE 4096u
+#define PROTO_SCAFFOLD_COPIES 3u
+#define PROTO_SCAFFOLD_WORKERS 3u
+#define PROTO_SCAFFOLD_LEAVES 16u
+
+typedef struct proto_scaffold_mem_hdr {
+	uint32_t magic;
+	uint16_t version;
+	uint16_t side;
+	uint16_t leaves_wide;
+	uint16_t branch_tile;
+	uint16_t worker_count;
+	uint16_t reserved0;
+	uint64_t seed;
+	uint32_t leaf_count;
+	uint32_t stride;
+	uint64_t images_off;
+} proto_scaffold_mem_hdr;
+
+typedef struct proto_scaffold_leaf {
+	uint32_t sequence;
+	uint32_t present;
+	uint32_t front;
+	uint32_t owner;
+	uint32_t phase;
+	uint32_t reserved;
+	uint8_t preview[PROTO_SCAFFOLD6_PREVIEW];
+	uint8_t pad[4];
+} proto_scaffold_leaf;
+
+_Static_assert(sizeof(struct proto_scaffold_mem_hdr) == 40u, "scaffold mem hdr");
+_Static_assert(offsetof(struct proto_scaffold_mem_hdr, magic) == 0u, "scm magic");
+_Static_assert(offsetof(struct proto_scaffold_mem_hdr, version) == 4u, "scm version");
+_Static_assert(offsetof(struct proto_scaffold_mem_hdr, side) == 6u, "scm side");
+_Static_assert(offsetof(struct proto_scaffold_mem_hdr, leaves_wide) == 8u, "scm wide");
+_Static_assert(offsetof(struct proto_scaffold_mem_hdr, branch_tile) == 10u, "scm tile");
+_Static_assert(offsetof(struct proto_scaffold_mem_hdr, worker_count) == 12u, "scm workers");
+_Static_assert(offsetof(struct proto_scaffold_mem_hdr, seed) == 16u, "scm seed");
+_Static_assert(offsetof(struct proto_scaffold_mem_hdr, leaf_count) == 24u, "scm leaves");
+_Static_assert(offsetof(struct proto_scaffold_mem_hdr, stride) == 28u, "scm stride");
+_Static_assert(offsetof(struct proto_scaffold_mem_hdr, images_off) == 32u, "scm images");
+_Static_assert(sizeof(struct proto_scaffold_leaf) == 128u, "scaffold leaf");
+_Static_assert(offsetof(struct proto_scaffold_leaf, sequence) == 0u, "leaf sequence");
+_Static_assert(offsetof(struct proto_scaffold_leaf, present) == 4u, "leaf present");
+_Static_assert(offsetof(struct proto_scaffold_leaf, front) == 8u, "leaf front");
+_Static_assert(offsetof(struct proto_scaffold_leaf, owner) == 12u, "leaf owner");
+_Static_assert(offsetof(struct proto_scaffold_leaf, phase) == 16u, "leaf phase");
+_Static_assert(offsetof(struct proto_scaffold_leaf, preview) == 24u, "leaf preview");
+
+static inline uint32_t proto_scaffold_stride(size_t image_bytes)
+{
+	size_t page = PROTO_SCAFFOLD_PAGE;
+
+	return (uint32_t)((image_bytes + page - 1u) & ~(page - 1u));
+}
+
+static inline uint64_t proto_scaffold_images_off(void)
+{
+	size_t dir = sizeof(struct proto_scaffold_mem_hdr) +
+		     (size_t)PROTO_SCAFFOLD_LEAVES * sizeof(struct proto_scaffold_leaf);
+	size_t page = PROTO_SCAFFOLD_PAGE;
+
+	return (uint64_t)((dir + page - 1u) & ~(page - 1u));
+}
+
+static inline size_t proto_scaffold_mem_bytes(uint32_t stride)
+{
+	return (size_t)proto_scaffold_images_off() +
+	       (size_t)PROTO_SCAFFOLD_LEAVES * (size_t)PROTO_SCAFFOLD_COPIES * stride;
+}
+
+static inline void *proto_scaffold_image(void *base, uint32_t index, uint32_t which)
+{
+	struct proto_scaffold_mem_hdr *hdr = base;
+	unsigned char *p = base;
+
+	return p + hdr->images_off +
+	       ((size_t)index * PROTO_SCAFFOLD_COPIES + which) * hdr->stride;
+}
+
+/* Queue slab memfd. One proto_action_queue per leaf, plus one
+ * process-shared wake per worker. Communication enqueues.
+ * The owning worker is the only reader. The master creates
+ * the memfd empty. Simulation initializes the locks.
+ */
+#define PROTO_QUEUE_SLAB_MAGIC PROTO_FOURCC('Q', 'S', 'L', '6')
+#define PROTO_QUEUE_SLAB_VERSION 1u
+
+typedef struct proto_worker_wake {
+	pthread_mutex_t mu;
+	pthread_cond_t cv;
+} proto_worker_wake;
+
+typedef struct proto_leaf_queue {
+	pthread_mutex_t mu;
+	struct proto_action_queue queue;
+} proto_leaf_queue;
+
+typedef struct proto_queue_slab {
+	uint32_t magic;
+	uint16_t version;
+	uint16_t reserved0;
+	uint32_t leaf_count;
+	uint32_t worker_count;
+	struct proto_worker_wake wake[PROTO_SCAFFOLD_WORKERS];
+	struct proto_leaf_queue leaf[PROTO_SCAFFOLD_LEAVES];
+} proto_queue_slab;
+
+_Static_assert(offsetof(struct proto_queue_slab, magic) == 0u, "slab magic");
+_Static_assert(offsetof(struct proto_queue_slab, leaf_count) == 8u, "slab leaves");
+_Static_assert(offsetof(struct proto_queue_slab, worker_count) == 12u, "slab workers");
+
+static inline int proto_queue_slab_init(struct proto_queue_slab *slab)
+{
+	pthread_mutexattr_t mattr;
+	pthread_condattr_t cattr;
+	uint32_t i;
+	uint32_t wakes = 0;
+	uint32_t leaves = 0;
+	int rc = -1;
+
+	if (slab == NULL)
+		return -1;
+	memset(slab, 0, sizeof *slab);
+	slab->magic = PROTO_QUEUE_SLAB_MAGIC;
+	slab->version = (uint16_t)PROTO_QUEUE_SLAB_VERSION;
+	slab->leaf_count = PROTO_SCAFFOLD_LEAVES;
+	slab->worker_count = PROTO_SCAFFOLD_WORKERS;
+	if (pthread_mutexattr_init(&mattr) != 0)
+		return -1;
+	if (pthread_mutexattr_setpshared(&mattr, PTHREAD_PROCESS_SHARED) != 0)
+		goto mattr;
+	if (pthread_condattr_init(&cattr) != 0)
+		goto mattr;
+	if (pthread_condattr_setpshared(&cattr, PTHREAD_PROCESS_SHARED) != 0)
+		goto cattr;
+	for (i = 0; i < PROTO_SCAFFOLD_WORKERS; i++) {
+		if (pthread_mutex_init(&slab->wake[i].mu, &mattr) != 0)
+			goto fail;
+		if (pthread_cond_init(&slab->wake[i].cv, &cattr) != 0) {
+			pthread_mutex_destroy(&slab->wake[i].mu);
+			goto fail;
+		}
+		wakes++;
+	}
+	for (i = 0; i < PROTO_SCAFFOLD_LEAVES; i++) {
+		struct proto_action_queue *q = &slab->leaf[i].queue;
+
+		if (pthread_mutex_init(&slab->leaf[i].mu, &mattr) != 0)
+			goto fail;
+		leaves++;
+		q->magic = PROTO_QUEUE_MAGIC;
+		q->version = (uint16_t)PROTO_LAYOUT_VERSION;
+		q->capacity = PROTO_QUEUE_CAP;
+	}
+	rc = 0;
+	goto cattr;
+fail:
+	while (leaves > 0) {
+		leaves--;
+		pthread_mutex_destroy(&slab->leaf[leaves].mu);
+	}
+	while (wakes > 0) {
+		wakes--;
+		pthread_cond_destroy(&slab->wake[wakes].cv);
+		pthread_mutex_destroy(&slab->wake[wakes].mu);
+	}
+cattr:
+	pthread_condattr_destroy(&cattr);
+mattr:
+	pthread_mutexattr_destroy(&mattr);
+	return rc;
+}
 
 #endif

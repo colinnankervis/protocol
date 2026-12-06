@@ -12,27 +12,24 @@ Allocation
 
 After the game config is resolved and before the core_daemons are spawned,
 the master creates anonymous `O_CLOEXEC` memfds. One is the control
-region. One more exists for each map the config names, in that order.
-The master reads the map list far enough to open those descriptors.
-Each map is one `root_store_location=` line. The path is relative
-to the game's `sim` directory. The master joins `<game>/sim/` and
-that value. The master reads the line with its
-`key=value` reader. The order of the lines is the order of the
-descriptors.
+region. One is the queue slab. One is the scaffold. The master reads
+`root_store_location` and joins `<game>/sim/` and that value. That
+path is the store directory passed to simulation as `--map`. It is
+not a memfd.
 
 The control memfd is fd 4. The master creates it at
-`sizeof(struct proto_control_region)` bytes. Map memfds start at
-fd 5. The master holds the descriptors until the core_daemons have
-been reaped, then closes them. The last close drops the pages. A
-name in the filesystem is not used. The master does not take the
-locks.
+`sizeof(struct proto_control_region)` bytes. The queue slab is fd 9.
+The scaffold is fd 16. Fd 5 is unused. The master creates the slab
+and the scaffold empty and does not map them. The master holds the
+descriptors until the core_daemons have been reaped, then closes
+them. The last close drops the pages. A name in the filesystem is
+not used. The master does not take the locks.
 
-A master that has not yet learned a map's size creates that memfd
-empty. The simulation `ftruncate`s it, publishes the size in the
-control region, and only then publishes ready. The communication
-daemon maps the published size after it sees ready.
+Simulation `ftruncate`s the slab and the scaffold, publishes
+`map[0].nbytes` as the scaffold length, and only then publishes
+ready. The communication daemon maps the published size after it
+sees ready. `map_count` stays 1. `map[0].front_offset` stays 0.
 
-The maps named in the config are already descriptors at spawn.
 Simulation and communication do not connect to each other. A map
 that appears after ready is a later version of this region.
 
@@ -40,16 +37,17 @@ that appears after ready is a later version of this region.
 Mapping
 -------
 
-The simulation maps the control region and the map memfds read-write.
-It is the only initializer. It initializes the process-shared locks,
-loads the maps, publishes each size, and store-releases the ready
-word. Task threads start after that store. It does not tell the
-communication daemon by socket.
+The simulation maps the control region, the queue slab, and the
+scaffold read-write. It is the only initializer. It initializes the
+process-shared locks, loads the store directory, publishes the
+scaffold length, and store-releases the ready word. Task threads
+start after that store. It does not tell the communication daemon
+by socket.
 
-The communication daemon maps each map memfd read-only and the
-control memfd read-write. It acquire-loads the ready word and starts
-no connection thread before that word is visible. It does not
-initialize the locks.
+The communication daemon maps the scaffold read-only, the queue
+slab read-write, and the control memfd read-write. It acquire-loads
+the ready word and starts no connection thread before that word is
+visible. It does not initialize the locks.
 
 If any of the core_daemons exits, including when simulation exits
 before ready, the master stops the others, reaps all three, closes
@@ -72,47 +70,38 @@ The region is 2847480 bytes.
   `PROTO_CONTROL_REGION_READY` (1) is ready. Publish is a
   store-release. Observe is an acquire-load. The simulation is the
   only writer of this word.
-- `map_count` is at offset 12. It is the number of map memfds
-  passed at spawn, from 0 through `PROTO_CONTROL_REGION_MAP_CAP`
-  (8). It is written before publish and is not written again.
+- `map_count` is at offset 12. This phase writes 1. It is written
+  before publish and is not written again.
 - `map` starts at offset 24. Each `proto_control_map_slot` is 80
-  bytes. `nbytes` is the published size of one image in fd `5+i`.
-  `sequence` is at offset 8 in the slot. It is the map seqlock.
-  Communication copies one image when the value is even and the
-  same across the copy. The copy starts at `front_offset` (slot
-  offset 72). Zero is the base of the mapping. `nbytes` is written
-  before ready and is not written again. `front_offset` is written
-  after ready, under that seqlock. The rwlock is at offset 16 in
-  the slot. The simulation initializes all 8 rwlocks. Communication
-  does not take the rwlock. A slot at `i >= map_count` has `nbytes`
-  0 and `front_offset` 0.
+  bytes. `map[0].nbytes` is the scaffold memfd length. The leaf
+  seqlock, `present`, `front`, and `owner` live in that memfd.
+  Communication copies one leaf while its sequence is even and
+  unchanged. `front_offset` (slot offset 72) stays 0. `nbytes` is
+  written before ready and is not written again. The rwlock is at
+  offset 16 in the slot. The simulation initializes all 8 rwlocks.
+  Communication does not take the rwlock. A slot at `i >= map_count`
+  has `nbytes` 0 and `front_offset` 0.
 - `session` starts at offset 664. There are
   `PROTO_CONTROL_REGION_SESSION_CAP` (64) sessions. Each session is
   44480 bytes. `mu` is at offset 0 in the session, `data` at 40,
   `space` at 88, and `queue` at 136. `enter` is one `proto_enter`
   at session offset 26800, after the queue. Communication writes
-  it under `mu` when it queues ENTER. Simulation reads it when it
-  applies that ENTER. It is not a queue slot. Session 0's queue is
-  therefore at region offset 800. The slot layout is `queue/queue.h`. The
-  communication thread that owns the session is the only writer of
-  that queue. Action 22 (`PROTO_ACTION_CLAIM`) is posted there when a caste socket registers, and a peer that sends it is refused. The simulation world thread is the only reader. The
-  rules are `view-context.md`. Both take that session's `mu`.
-  Enqueue signals `data`. The world thread does not wait on `data`.
-  `space` wakes the writer, which waits until `read_index` has
-  reached the seq it assigned.
+  it under `mu` when it admits ENTER. Simulation reads it when it
+  applies that ENTER. It is not a queue slot. Session 0's queue
+  field is at region offset 800. The slot layout is `queue/queue.h`.
+  Commands are posted on the leaf queue in the slab (fd 9), under
+  that leaf's mutex. The owning worker drains that queue. The
+  session record keeps the ENTER annex, the capability annexes,
+  and the scan text.
 - `work_mu` is at offset 2847384. It covers `work_pending`.
-  `work_cv` wakes the one world thread. Enqueue releases the
-  session mutex before it takes `work_mu`. The world thread
-  releases `work_mu` before it takes a session mutex. Those two
-  locks are never held together. `paused` is the last word, at
-  offset 2847476. The world thread stores 1 there after it
-  publishes a paused tick. Communication does not write it. The
-  region stays 2847480 bytes.
+  `paused` is the last word, at offset 2847476. A worker stores 1
+  there after it publishes a paused tick. Communication does not
+  write it. The region stays 2847480 bytes.
 
 The simulation calls `proto_control_region_init`, which leaves
-`ready` at 0, then writes `nbytes` for each live map, then calls
-`proto_control_region_publish`. The communication daemon does not
-call init. Nothing looks a lock up by name.
+`ready` at 0, then writes `map[0].nbytes` as the scaffold length,
+then calls `proto_control_region_publish`. The communication daemon
+does not call init. Nothing looks a lock up by name.
 
 `map.h` is the map image, not this struct. `lock.h` is the later
 store-push claim table, and it is not a member here. This version
@@ -124,7 +113,7 @@ variable, and the eight map rwlocks.
 Occupancy monitoring
 --------------------
 
-Each per-session action queue (`proto_action_queue`) and each
+Each leaf queue in the slab, each session queue field, and each
 message-bus ring (`proto_msg_ring`) carries two additional words
 for high-water monitoring:
 
@@ -144,8 +133,8 @@ because `max_occupancy` is sticky.
 
 On an action queue the words are at offsets 32 and 36. On a
 message ring they are at offsets 32 and 36, inside the 64-byte
-head. The simulation logger writes `last_threshold` on the action
-queues. The communication logger writes it on the comm-to-message
+head. The simulation logger writes `last_threshold` on the leaf queues.
+The communication logger writes it on the comm-to-message
 ring. The message logger writes it on the message-to-comm ring.
 
 The words are naturally aligned so a future read-only admin tool
@@ -271,17 +260,14 @@ Rejected
 Open
 ----
 
-- This version holds at most 8 maps named at spawn. The server
-  passes one of them: the listener is fd 6, so the map memfd is
-  fd 5.
+- The control region still holds at most 8 map slots. This phase
+  uses one. The listener is fd 6. Fd 5 is unused. The queue slab
+  is fd 9 and the scaffold is fd 16. See `docs/architecture/scaffold.md`.
 - The map thread and the claim pool are specified. They are not
   required for core_daemons to become ready, and the claim pool is not
   in `region.h`.
 - A map that appears after ready is not part of this version.
   `map_count` and the sizes stay as they were at publish.
-- The unbuilt scaffold is `docs/architecture/scaffold.md`. It keeps
-  this region's size. Fd 9 is one queue slab and fd 16 is one
-  scaffold. The leaf count is an array in each file. Fd 5 is not
-  used in that phase. `map[0].nbytes` becomes the scaffold length.
-  Per-leaf `sequence`, `present`, and `front` live in the scaffold,
-  not in `front_offset`.
+- Commands are posted on the leaf queue in the slab. The session
+  record keeps the ENTER annex, the capability annexes, and the
+  scan text. The region size is unchanged.

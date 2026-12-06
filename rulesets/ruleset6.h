@@ -44,4 +44,52 @@ void ruleset6_apply_capability(void *state, const struct proto_action *slot,
 void ruleset6_drop_duplicate(void *state, const struct proto_action *slot);
 void ruleset6_take_scan(struct proto_scan_text *out);
 
+/* Point this thread at the world that published `state`. apply and
+ * save do this themselves. note_enter, take_scan, request_full, and
+ * clock read the binding, so a caller invokes ruleset6_use first.
+ * `state` is the published MAP6 image returned by load.
+ */
+void ruleset6_use(void *state);
+
+/* Same as load, from an STR6 buffer. The caller keeps `bytes`. */
+int ruleset6_load_mem(const unsigned char *bytes, size_t nbytes,
+		      void **state, uint64_t *image_bytes);
+
+/* One positioned body and the items it holds. A crossing detaches
+ * from the source image and attaches on the destination cell.
+ * The object id is kept. 0 on success.
+ */
+struct ruleset6_item {
+	uint64_t object_id;
+	uint32_t kind;
+	int32_t qty;
+	int32_t cap;
+	uint16_t name_len;
+	uint16_t reserved;
+	char name[32];
+};
+
+struct ruleset6_body {
+	uint64_t object_id;
+	uint64_t account;
+	uint64_t actor_id;
+	uint32_t kind;
+	uint32_t caste_id;
+	uint8_t gm;
+	uint8_t health;
+	uint8_t thirst;
+	uint8_t hunger;
+	uint8_t ident_kind;
+	uint8_t ident_singleton;
+	uint16_t name_len;
+	uint16_t caste_len;
+	char name[32];
+	char caste[32];
+	uint32_t inv_n;
+	struct ruleset6_item inv[8];
+};
+
+int ruleset6_detach(void *state, uint64_t object_id, struct ruleset6_body *out);
+int ruleset6_attach(void *state, const struct ruleset6_body *in, int32_t x, int32_t y);
+
 #endif
