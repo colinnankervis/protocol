@@ -50,7 +50,7 @@ World coordinates stay Cartesian. Leaf `(lx, ly)` covers the square whose origin
 
 Fd 9 is `proto_queue_slab`, magic `QSL6`. The header stores `leaf_count` and `worker_count`. Then three `proto_worker_wake` records (a process-shared mutex and cond). Then sixteen `proto_leaf_queue` records, each a process-shared mutex plus one `proto_action_queue`. Leaf `i` is record `i`. Many session threads enqueue. The worker that owns the leaf is the only reader. Session annexes (enter, capability, scan) stay on the session in the control region. Results stay in the leaf image.
 
-A command that reaches a leaf the actor has already left completes as a session-local status. Communication resubmits on the leaf the published cell names. That status is not a view result. The client and the agent do not see it.
+A completed crossing records PROTO_RESULT_OK on the leaf the body left. Communication does not resubmit that step. A command with no OK that reaches a leaf the actor has already left completes as a session-local status. Communication resubmits on the leaf the published cell names. That status is not a view result. The client and the agent do not see it.
 
 Worker condition variables sit in this slab, one per worker in the fixed pool. Communication signals the worker named by the mask. The signal and the worker's sleep take that worker's mutex.
 
