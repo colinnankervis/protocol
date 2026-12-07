@@ -502,6 +502,12 @@ typedef struct proto_view_afford_action {
  * when count is 0. cap is 8. name_len bytes follow each item,
  * then (4 - (name_len % 4)) % 4 zero bytes. name_len is at most
  * PROTO_VIEW_NAME_MAX. reserved0 and reserved1 are 0.
+ * A container section follows this pack: proto_view_containers,
+ * then count packs. Each pack is proto_view_cargo with
+ * account_id equal to the container object id, then that
+ * pack's items in this same item layout. count 0 is the
+ * 8-byte header and no packs. Those packs are not the
+ * observer's cargo.
  */
 typedef struct proto_view_cargo {
 	uint64_t account_id;
@@ -517,6 +523,14 @@ typedef struct proto_view_cargo_item {
 	uint16_t reserved0;
 	uint32_t reserved1;
 } proto_view_cargo_item;
+
+/* After the observer cargo. count is the number of container
+ * packs that follow. reserved is 0.
+ */
+typedef struct proto_view_containers {
+	uint32_t count;
+	uint32_t reserved;
+} proto_view_containers;
 
 /* count uint16_t action ids follow, then pad to 4 bytes. */
 typedef struct proto_view_actions {
@@ -634,6 +648,7 @@ _Static_assert(sizeof(struct proto_view_afford_action) == 8u, "afford action");
 _Static_assert(sizeof(struct proto_view_cargo) == 16u, "view cargo");
 _Static_assert(offsetof(struct proto_view_cargo, count) == 8u, "view cargo count");
 _Static_assert(sizeof(struct proto_view_cargo_item) == 24u, "view cargo item");
+_Static_assert(sizeof(struct proto_view_containers) == 8u, "view containers");
 _Static_assert(offsetof(struct proto_view_cargo_item, name_len) == 16u, "view cargo name");
 _Static_assert(offsetof(struct proto_view_cargo_item, reserved1) == 20u, "view cargo pad");
 _Static_assert(offsetof(struct proto_view_snapshot, sim_tick) == 32u, "sim_tick");
