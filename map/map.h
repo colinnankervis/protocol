@@ -76,7 +76,9 @@
 enum proto_map_flags {
 	PROTO_MAP_DIRTY = 1u << 0,
 	PROTO_MAP_PAUSED = 1u << 1, /* cache header; not stored */
-	PROTO_MAP_PAUSE_GM = 1u << 2 /* pause switch is gm; cache header; not stored */
+	PROTO_MAP_PAUSE_GM = 1u << 2, /* pause_mode 2; cache header; not stored */
+	PROTO_MAP_TRACE = 1u << 3, /* trace_config; cache header; not stored */
+	PROTO_MAP_PAUSE_ANY = 1u << 4 /* pause_mode 1; cache header; not stored */
 };
 
 /* 32 bytes. generation is at offset 8 and cell_count is at offset 20.
@@ -120,17 +122,29 @@ typedef struct proto_map_cell {
  * vital may be 0 while the mark is 1. actor_id is the login
  * account for a player and the unit actor id for a caste unit.
  * caste_id is caste.id, or 0 when the body is not a caste unit.
- * flags bit 0 is PROTO_OBJECT_TAKES_ONE. A hall sets it when the
- * hall will take one more quantity-1 item. flags bit 1 is
+ * flags bit 0 is PROTO_OBJECT_TAKES_ONE. It is no longer published.
+ * Room is the container pack's count against cap. flags bit 1 is
  * PROTO_OBJECT_CARRIED. A carried player or agent is published
  * at the positioned holder's cell so the view can center there.
- * The body does not occupy that cell. A positioned object leaves
- * both bits clear unless it takes one more item.
+ * The body does not occupy that cell. flags bit 2 is
+ * PROTO_OBJECT_GM. A player with the game-master role sets it.
  */
 enum proto_object_flags {
 	PROTO_OBJECT_TAKES_ONE = 1u,
-	PROTO_OBJECT_CARRIED = 2u
+	PROTO_OBJECT_CARRIED = 2u,
+	PROTO_OBJECT_GM = 4u
 };
+
+/* Hall and bag packs use this bit on the cargo key so the key
+ * cannot equal an account or a unit actor id. The wire container
+ * section uses the plain object id.
+ */
+#define PROTO_CARGO_CONTAINER_BIT (1ull << 34)
+
+static inline uint64_t proto_cargo_container_key(uint64_t object_id)
+{
+	return object_id | (uint64_t)PROTO_CARGO_CONTAINER_BIT;
+}
 
 typedef struct proto_map_object {
 	uint64_t object_id;
@@ -258,33 +272,34 @@ typedef struct proto_comp_hdr {
 
 /* Cache trailer header. proto_map6_pub[PROTO_MAP6_OBJECT_CAP]
  * follows, then proto_map6_result[PROTO_MAP6_RESULT_CAP], then
- * one proto_map6_affords block, then one proto_map6_cargos
- * block. pub_count and result_count are the live prefixes. A
- * pub record is a positioned entity, or a carried player or
- * agent at the positioned holder's cell. quantity or capacity is
+ * one proto_map6_cargos block. The affordance block is not in
+ * the image. Offers are built where the 9x9 is stitched.
+ * pub_count and result_count are the live prefixes. A pub
+ * record is a positioned entity, or a carried player or agent
+ * at the positioned holder's cell. quantity or capacity is
  * INT32_MIN when that component is absent. account_id is 0
  * when the entity is not a player. Other contained items have no
  * position and are absent here and from the object array.
  *
- * The affordance block is a derived cache, not world state. It
- * is not written to the STR6 file. actor_id is the
- * player account or the unit actor id (PROTO_UNIT_ACTOR_BASE
- * plus the object id). A target with entity_id 0 is the cell (x, y).
- * Harvest sets entity_id and that entity's cell. Deposit sets
- * entity_id to the carried item and x, y to the hall cell.
- * Range for those two is Chebyshev distance at most 1.
- * Spare slots stay zero. actor_count and action_count are the
- * live prefixes. The memfd copy is unfiltered. The wire copy
- * omits another actor's DEPOSIT action. TRACE_MODE and
- * TRACE_TARGET are omitted the same way.
+ * proto_map6_affords remains the in-memory shape of one actor's
+ * offers. It is not written to the STR6 file and it is not
+ * copied into the leaf image. actor_id is the player account
+ * or the unit actor id (PROTO_UNIT_ACTOR_BASE plus the object
+ * id). A target with entity_id 0 is the cell (x, y). Harvest
+ * sets entity_id and that entity's cell. Deposit sets entity_id
+ * to the carried item and x, y to the hall cell. Range is
+ * torus Chebyshev distance at most 1.
  *
- * The cargo block follows the affordance block. It is derived
- * cache, not part of the STR6 file. A pack's account_id
- * is the actor id. For a player that id is the account. A unit
- * pack uses the unit actor id and appears once that body has
- * held an item. A hall has no pack. A carried player or agent is
- * the object-array exception above. Every other contained item
- * is absent from the object array and from proto_map6_pub.
+ * The cargo block follows the results. It is derived cache,
+ * not part of the STR6 file. A pack's account_id is the actor
+ * id. For a player that id is the account. A unit pack uses
+ * the unit actor id and appears once that body has held an
+ * item. A hall or a bag pack uses proto_cargo_container_key.
+ * Fill order is players, units, halls, bags. A pack that does
+ * not fit in PROTO_MAP6_CARGO_PACKS is absent. A carried player
+ * or agent is the object-array exception above. Every other
+ * contained item is absent from the object array and from
+ * proto_map6_pub.
  *
  * proto_map6_publish follows the cargo block. It is derived
  * cache, not part of the STR6 file. kind 0 is a full snapshot.
@@ -537,7 +552,7 @@ typedef struct proto_obj6_chunk {
 
 /* Live ruleset6 cache. MAP6 header and cells, then the object
  * slots and the proto_map6_* trailer (tail, pubs, results,
- * affords, cargos, publish).
+ * cargos, publish). The affordance block stays in RAM.
  */
 static inline size_t proto_map6_image_bytes(uint32_t cell_count)
 {
@@ -547,7 +562,6 @@ static inline size_t proto_map6_image_bytes(uint32_t cell_count)
 	       sizeof(struct proto_map6_tail) +
 	       (size_t)PROTO_MAP6_OBJECT_CAP * sizeof(struct proto_map6_pub) +
 	       (size_t)PROTO_MAP6_RESULT_CAP * sizeof(struct proto_map6_result) +
-	       sizeof(struct proto_map6_affords) +
 	       sizeof(struct proto_map6_cargos) +
 	       sizeof(struct proto_map6_publish);
 }

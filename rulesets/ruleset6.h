@@ -41,6 +41,14 @@ int ruleset6_extract_viewport(const void *image, int32_t cx, int32_t cy,
 void ruleset6_note_enter(const struct proto_enter *enter);
 void ruleset6_apply_capability(void *state, const struct proto_action *slot,
 			       const uint8_t *bytes, uint32_t nbytes);
+
+/* 0 when this packet is a harvest or deposit that would be applied.
+ * *out is that verb, including the resume token. Nothing is recorded.
+ * 1 leaves the packet for apply_capability.
+ */
+int ruleset6_capability_verb(void *state, const struct proto_action *slot,
+			     const uint8_t *bytes, uint32_t nbytes,
+			     struct proto_action *out);
 void ruleset6_drop_duplicate(void *state, const struct proto_action *slot);
 void ruleset6_take_scan(struct proto_scan_text *out);
 
@@ -87,10 +95,16 @@ struct ruleset6_body {
 	char caste[32];
 	uint32_t inv_n;
 	struct ruleset6_item inv[8];
+	uint64_t agent_version; /* counter at detach; attach writes this value */
+	uint8_t has_inv; /* ECS_INV was set, including an empty pack */
 };
 
 int ruleset6_detach(void *state, uint64_t object_id, struct ruleset6_body *out);
 int ruleset6_attach(void *state, const struct ruleset6_body *in, int32_t x, int32_t y);
+/* One past the copied counter for a player or a unit. */
+uint64_t ruleset6_cross_post(const struct ruleset6_body *body);
+/* Drops the crossing stamp detach remembered. */
+void ruleset6_cross_clear(void *state);
 
 /* Cross-leaf cell commands. The source checks the actor and, for a
  * drop, removes the carried item. The destination applies the local
@@ -103,6 +117,31 @@ int ruleset6_cell_apply(void *state, const struct proto_action *slot,
 			const struct ruleset6_item *item);
 int ruleset6_cell_restore(void *state, uint64_t actor_id, const struct ruleset6_item *item);
 void ruleset6_cell_deny(void *state, const struct proto_action *slot);
+
+/* Cross-leaf entity commands. entity_at returns the local cell of a
+ * positioned id, or of its positioned holder. entity_auth checks the
+ * actor on the source and, for deposit, removes the carried item.
+ * entity_apply mutates the destination and does not record a result.
+ * entity_finish records OK on the actor's leaf and, except for
+ * deposit, puts the item into that pack. entity_restore undoes the
+ * side that succeeded. Deposit returns 1 when the item was removed
+ * here and the actor is on another leaf. entity_deny records the
+ * code on the actor. entity_reap destroys a corpse at quantity 0.
+ */
+int ruleset6_entity_at(void *state, uint64_t object_id, int32_t *x, int32_t *y,
+		       uint32_t *kind, uint64_t *holder);
+int ruleset6_entity_auth(void *state, const struct proto_action *slot, int in_range,
+			 struct ruleset6_item *item);
+int ruleset6_entity_apply(void *state, const struct proto_action *slot,
+			  struct ruleset6_item *item, int32_t *cell_x, int32_t *cell_y,
+			  int32_t *undo_qty, uint64_t *holder, uint16_t *code);
+int ruleset6_entity_finish(void *state, const struct proto_action *slot,
+			   const struct ruleset6_item *item);
+int ruleset6_entity_restore(void *state, const struct proto_action *slot,
+			    const struct ruleset6_item *item, int32_t cell_x, int32_t cell_y,
+			    int32_t undo_qty, uint64_t holder);
+void ruleset6_entity_deny(void *state, const struct proto_action *slot, uint16_t code);
+void ruleset6_entity_reap(void *state, const struct proto_action *slot);
 
 /* Every live object id on this world, including a carried item.
  * A cap shorter than the live set returns -1 and writes nothing.

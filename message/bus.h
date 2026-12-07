@@ -18,6 +18,11 @@
  * nobj proto_map_object records and nobj proto_msg_name records.
  * The cells are the published 9×9. The route names the destination
  * login. It is not a view frame.
+ * A suffix may follow the names: proto_msg_pack_hdr, then count
+ * proto_msg_pack records. The old length, with no suffix, is still
+ * a viewport. Any other length is dropped. Names are not in the
+ * pack. count 0 is an empty container. The object id is the
+ * container's plain id.
  */
 
 #ifndef PROTOCOL_MESSAGE_BUS_H
@@ -89,6 +94,21 @@ typedef struct proto_msg_name {
 	char name[PROTO_MAP6_NAME_MAX];
 } proto_msg_name;
 
+/* Optional suffix after the name records. Not stored in a belief file. */
+typedef struct proto_msg_pack_hdr {
+	uint32_t count;
+	uint32_t reserved;
+} proto_msg_pack_hdr;
+
+typedef struct proto_msg_pack {
+	uint64_t object_id;
+	uint32_t count;
+	uint32_t cap;
+	uint64_t item_id[PROTO_MAP6_CARGO_CAP];
+	uint32_t item_kind[PROTO_MAP6_CARGO_CAP];
+	int32_t item_qty[PROTO_MAP6_CARGO_CAP];
+} proto_msg_pack;
+
 /* Message writes this in front of the chat record on the copy it
  * posts back. dest_type 0 and dest_id 0 address every bound player
  * session. A caste socket is not a chat destination. The chat record
@@ -114,6 +134,55 @@ typedef struct proto_msg_subscribe {
 _Static_assert(sizeof(struct proto_msg_ring) <= PROTO_MSG_HEAD, "msg ring head");
 _Static_assert(sizeof(struct proto_msg_slot) == 16u, "msg slot header");
 _Static_assert(sizeof(struct proto_msg_name) == 36u, "msg name");
+_Static_assert(sizeof(struct proto_msg_pack_hdr) == 8u, "msg pack hdr");
+_Static_assert(sizeof(struct proto_msg_pack) == 144u, "msg pack");
+_Static_assert(sizeof(struct proto_msg_route) +
+		       PROTO_VIEW_MAX_OBJECTS * sizeof(struct proto_map_object) +
+		       PROTO_VIEW_MAX_OBJECTS * sizeof(struct proto_msg_name) +
+		       sizeof(struct proto_msg_pack_hdr) +
+		       32u * sizeof(struct proto_msg_pack) <=
+		   PROTO_MSG_SLOT - sizeof(struct proto_msg_slot),
+	       "viewport and packs fit");
+
+/* Bytes before an optional pack suffix. */
+static inline size_t proto_msg_viewport_base(uint32_t nobj)
+{
+	return sizeof(struct proto_msg_route) +
+	       (size_t)nobj * sizeof(struct proto_map_object) +
+	       (size_t)nobj * sizeof(struct proto_msg_name);
+}
+
+/* 0 the length is a viewport. The suffix may be absent.
+ * -1 the length matches neither shape. *packs points into payload.
+ */
+static inline int proto_msg_viewport_ok(const void *payload, uint32_t length, uint32_t nobj,
+					uint32_t *npack, const struct proto_msg_pack **packs)
+{
+	size_t base;
+	const struct proto_msg_pack_hdr *hdr;
+
+	if (npack != NULL)
+		*npack = 0;
+	if (packs != NULL)
+		*packs = NULL;
+	if (nobj > PROTO_VIEW_MAX_OBJECTS || payload == NULL)
+		return -1;
+	base = proto_msg_viewport_base(nobj);
+	if ((size_t)length == base)
+		return 0;
+	if ((size_t)length < base + sizeof *hdr)
+		return -1;
+	hdr = (const struct proto_msg_pack_hdr *)((const unsigned char *)payload + base);
+	if (hdr->reserved != 0 || hdr->count > 32u)
+		return -1;
+	if ((size_t)length != base + sizeof *hdr + (size_t)hdr->count * sizeof(struct proto_msg_pack))
+		return -1;
+	if (npack != NULL)
+		*npack = hdr->count;
+	if (packs != NULL)
+		*packs = (const struct proto_msg_pack *)(hdr + 1);
+	return 0;
+}
 _Static_assert(sizeof(struct proto_msg_chat_dest) == 16u, "chat dest");
 _Static_assert(offsetof(struct proto_msg_chat_dest, dest_id) == 8u, "chat dest id");
 _Static_assert(sizeof(struct proto_msg_subscribe) == 16u, "subscribe");
