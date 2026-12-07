@@ -92,4 +92,21 @@ struct ruleset6_body {
 int ruleset6_detach(void *state, uint64_t object_id, struct ruleset6_body *out);
 int ruleset6_attach(void *state, const struct ruleset6_body *in, int32_t x, int32_t y);
 
+/* Cross-leaf cell commands. The source checks the actor and, for a
+ * drop, removes the carried item. The destination applies the local
+ * cell. cell_apply returns -1 when a drop was not placed. cell_restore
+ * puts that item back. cell_deny records NOT_AFFORDED.
+ */
+int ruleset6_cell_auth(void *state, const struct proto_action *slot, int in_range,
+		       struct ruleset6_item *item);
+int ruleset6_cell_apply(void *state, const struct proto_action *slot,
+			const struct ruleset6_item *item);
+int ruleset6_cell_restore(void *state, uint64_t actor_id, const struct ruleset6_item *item);
+void ruleset6_cell_deny(void *state, const struct proto_action *slot);
+
+/* Every live object id on this world, including a carried item.
+ * A cap shorter than the live set returns -1 and writes nothing.
+ */
+int ruleset6_entity_ids(void *state, uint64_t *ids, uint32_t cap, uint32_t *n);
+
 #endif

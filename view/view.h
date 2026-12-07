@@ -72,7 +72,8 @@ enum proto_view_type {
 	/* System channel. None of these records carries an actor_id.
 	 * ACCOUNT follows HELLO when a belief map was opened or this
 	 * login has a team name.
-	 * MAP_REQUEST nbytes 0 asks for a full image.
+	 * MAP_REQUEST nbytes 0 asks for every live belief leaf.
+	 * LEAF_GRID is the in-memory leaf flags. It is not a delta.
 	 */
 	PROTO_VIEW_ACCOUNT = 20,
 	PROTO_VIEW_MAP_REQUEST = 21,
@@ -89,7 +90,11 @@ enum proto_view_type {
 	 */
 	PROTO_VIEW_DESIRE = 25,
 	PROTO_VIEW_INSPECT = 26,
-	PROTO_VIEW_INSPECT_REQUEST = 27
+	PROTO_VIEW_INSPECT_REQUEST = 27,
+	/* In-memory belief leaves. The payload is proto_view_leaf_grid.
+	 * No actor id. A flag-clear login does not send it.
+	 */
+	PROTO_VIEW_LEAF_GRID = 28
 };
 
 /* Presentation command. Not a proto_view_type, not an action id,
@@ -748,11 +753,15 @@ typedef struct proto_view_account {
 } proto_view_account;
 
 /* MAP_REQUEST payload when nbytes is the size of this struct.
- * nbytes 0 is the same as have_base 0: the receiver has no image.
+ * nbytes 0 is the same as reserved 0: every live belief leaf.
  * watermark is the highest watermark the receiver has applied.
- * have_base is 0 or 1. reserved is 0. There is no actor_id.
- * A world_gen mismatch, have_base 0, or a missing image is
- * answered with MAP_IMAGE chunks, not a delta.
+ * have_base is 0 or 1. There is no actor_id.
+ * reserved 0 names every live leaf. reserved 0xffffffff names
+ * the leaf under this session's body. reserved in 1..leaf_count
+ * names leaf reserved-1, so leaf 0 is 1 and leaf 6 is 7.
+ * Any other reserved is rejected. A world_gen mismatch,
+ * have_base 0, or a missing image is answered with MAP_IMAGE
+ * chunks, not a delta. A leaf answer also carries LEAF_GRID.
  */
 typedef struct proto_view_map_request {
 	uint64_t world_gen;
@@ -760,6 +769,23 @@ typedef struct proto_view_map_request {
 	uint32_t have_base;
 	uint32_t reserved;
 } proto_view_map_request;
+
+/* All bits set: the leaf under the body, resolved by the daemon. */
+#define PROTO_VIEW_LEAF_BODY 0xffffffffu
+
+/* One flag per scaffold leaf. Index is ly * leaves_wide + lx.
+ * live[i] is 1 when that belief leaf exists in memory, including
+ * a leaf whose cells are all terrain 0. The array is the whole
+ * grid, not a delta. reserved is 0. This record has no actor_id.
+ */
+typedef struct proto_view_leaf_grid {
+	uint16_t leaves_wide;
+	uint16_t side;
+	uint16_t leaf_count;
+	uint16_t reserved;
+	uint64_t world_gen;
+	uint8_t live[PROTO_SCAFFOLD_LEAVES];
+} proto_view_leaf_grid;
 
 /* MAP_DELTA header. The payload is this struct, then
  * proto_view6_window, then op_count proto_delta_op records.
@@ -798,6 +824,10 @@ static inline int proto_team_name_ok(const uint8_t *bytes, uint8_t len)
 	return 1;
 }
 _Static_assert(sizeof(struct proto_view_map_request) == 24u, "map request");
+_Static_assert(sizeof(struct proto_view_leaf_grid) == 32u, "leaf grid");
+_Static_assert(offsetof(struct proto_view_leaf_grid, world_gen) == 8u, "leaf grid world");
+_Static_assert(offsetof(struct proto_view_leaf_grid, live) == 16u, "leaf grid flags");
+_Static_assert(PROTO_SCAFFOLD_LEAVES == 16u, "leaf grid width");
 _Static_assert(offsetof(struct proto_view_map_request, watermark) == 8u,
 	       "map request watermark");
 _Static_assert(sizeof(struct proto_view_map_delta) == 48u, "map delta");

@@ -36,6 +36,10 @@ A socket message is a `proto_frame` (`common.h`) with magic `PROTO_VIEW_MAGIC` (
 
 `PROTO_VIEW_DESIRE` is 25, `PROTO_VIEW_INSPECT` is 26, and `PROTO_VIEW_INSPECT_REQUEST` is 27. Desire and inspect use `docs/architecture/desire-inspect.md`. The request uses `docs/architecture/inspect-request.md`.
 
+`PROTO_VIEW_LEAF_GRID` is 28. The payload is `proto_view_leaf_grid`, 32 bytes, and it has no actor id. `leaves_wide` and `side` are `uint16_t`, then `leaf_count` and `reserved` (0). `world_gen` is at offset 8. `live[16]` is at offset 16. The index is `ly * leaves_wide + lx`. `live[i]` is 0 or 1. 1 means that belief leaf exists in memory, including a leaf whose cells are all terrain 0. The array is the whole grid. A flag-clear login does not send it.
+
+`proto_view_map_request` is 24 bytes: `world_gen`, `watermark`, `have_base`, `reserved`. `nbytes` 0 is the same as `reserved` 0: every live belief leaf. `reserved` `0xffffffff` (`PROTO_VIEW_LEAF_BODY`) names the leaf under this session's body. `reserved` in 1..`leaf_count` names leaf `reserved - 1`, so leaf 0 is 1 and leaf 6 is 7. Any other `reserved` is rejected. `have_base` is 0 or 1.
+
 `proto_view_hello` is 104 bytes. `token` is 56. `game_id` is at offset 56. `name_len` is at 64, `name` is 32 bytes at 68, and `name_tail` is at 100. `name_len` is 0..32. Bytes past it are zero. The fill is `login.md`.
 
 `proto_map_object` is 40 bytes. `flags` stays at offset 20. Bit 0 of that word is `PROTO_OBJECT_TAKES_ONE`, set on a hall that will take one more quantity-1 item. `agent_mark` is at 24. `health`, `thirst`, and `hunger` follow it. `actor_id` is at 32. `agent_mark` 0 means those four fields are absent and are zero. `agent_mark` 1 means the body has `PROTO_COMP_VITALS` and `PROTO_COMP_IDENTITY`. Deer, halls, and items use mark 0. `PROTO_RESULT_RELEASED` is 8.
