@@ -18,9 +18,9 @@
  * a player joins or leaves. They are not ACTIONS ids. actor_id
  * on those slots is the authenticated account. ENTER places an
  * object whose id is PROTO_PLAYER_OBJECT_BASE plus that account.
- * With flush off, LEAVE destroys that entity. With flush
- * on, LEAVE keeps it so the account component
- * can be stored. The value objects is not accepted.
+ * LEAVE keeps that entity, its cell, its inventory, and its
+ * account. Flush only decides whether the leaf is written.
+ * The value objects is not accepted.
  *
  * ruleset6 publishes a move only when the destination cell
  * exists, is not terrain_id PROTO_TERRAIN_WATER (1) or
@@ -162,9 +162,12 @@ typedef struct proto_action_queue {
 /* One record per session, beside the queue, not in every slot.
  * Communication writes it under the session mutex when it queues
  * ENTER. Simulation reads it when it applies that ENTER.
- * spawn_len 0 means the simulation default. caste_len is 0 in
- * this cut. identity_kind is proto_identity_kind in map/map.h.
- * Bytes past each length are 0.
+ * spawn_len 0 and have_spawn 0 mean the simulation default.
+ * have_spawn 1 is one absolute world cell in world_x and world_y,
+ * and spawn_len stays 0. spawn[] is a leaf-local string.
+ * caste_len is 0 in this cut. identity_kind is proto_identity_kind
+ * in map/map.h. Bytes past each length are 0. reserved0 is the
+ * game-master flag.
  */
 typedef struct proto_enter {
 	uint16_t spawn_len;
@@ -174,8 +177,11 @@ typedef struct proto_enter {
 	uint64_t family_id;
 	uint64_t actor_id;
 	uint8_t singleton;
-	uint8_t pad[7];
-	char spawn[64];
+	uint8_t have_spawn;
+	uint8_t pad[6];
+	char spawn[56];
+	int32_t world_x;
+	int32_t world_y;
 	char caste[32];
 } proto_enter;
 
@@ -190,5 +196,10 @@ _Static_assert(offsetof(struct proto_action, token_len) == 18u, "token len");
 _Static_assert(offsetof(struct proto_action, resume_token) == 40u, "token bytes");
 _Static_assert(PROTO_RESUME_TOKEN_MAX == 64u, "token cap");
 _Static_assert(sizeof(struct proto_enter) == 128u, "enter annex");
+_Static_assert(offsetof(struct proto_enter, have_spawn) == 25u, "have_spawn");
+_Static_assert(offsetof(struct proto_enter, spawn) == 32u, "spawn text");
+_Static_assert(offsetof(struct proto_enter, world_x) == 88u, "world x");
+_Static_assert(offsetof(struct proto_enter, world_y) == 92u, "world y");
+_Static_assert(offsetof(struct proto_enter, caste) == 96u, "caste");
 
 #endif
