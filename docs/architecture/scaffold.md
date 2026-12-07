@@ -32,7 +32,7 @@ Neighbors are `(lx ± 1) mod leaves_wide` and `(ly ± 1) mod leaves_wide`. The f
 
 ## Scaffold memfd
 
-Magic `SCM6` (`proto_scaffold_mem_hdr` in `map/map.h`), distinct from SCF6. The header is 40 bytes: magic, version, `side`, `leaves_wide`, `branch_tile`, `worker_count`, `seed`, `leaf_count`, `stride`, and `images_off`. This phase writes side 200, leaves_wide 4, branch_tile 2, worker_count 3, and leaf_count 16.
+Magic `SCM6` (`proto_scaffold_mem_hdr` in `map/map.h`), distinct from SCF6. The header is 40 bytes: magic, version, `side`, `leaves_wide`, `branch_tile`, `worker_count`, `seed`, `leaf_count`, `stride`, and `images_off`. This phase writes side 200, leaves_wide 4, branch_tile 2, worker_count 16, and leaf_count 16.
 
 Sixteen `proto_scaffold_leaf` records follow, 128 bytes each. A record holds `sequence` (even means stable), `present` (0 or 1), `front` (0, 1, or 2), `owner` (worker id), `phase` (0 idle, 1 local-complete), and the 100 preview bytes copied from the disk file.
 
@@ -48,7 +48,7 @@ World coordinates stay Cartesian. Leaf `(lx, ly)` covers the square whose origin
 
 ## Queue slab
 
-Fd 9 is `proto_queue_slab`, magic `QSL6`. The header stores `leaf_count` and `worker_count`. Then three `proto_worker_wake` records (a process-shared mutex and cond). Then sixteen `proto_leaf_queue` records, each a process-shared mutex plus one `proto_action_queue`. Leaf `i` is record `i`. Many session threads enqueue. The worker that owns the leaf is the only reader. Session annexes (enter, capability, scan) stay on the session in the control region. Results stay in the leaf image.
+Fd 9 is `proto_queue_slab`, magic `QSL6`, version 2. The header stores `leaf_count` and `worker_count`. Then sixteen `proto_worker_wake` records (a process-shared mutex and cond). Then sixteen `proto_leaf_queue` records, each a process-shared mutex plus one `proto_action_queue`. Leaf `i` is record `i`. Many session threads enqueue. The worker that owns the leaf is the only reader. Session annexes (enter, capability, scan) stay on the session in the control region. Results stay in the leaf image.
 
 A completed crossing records PROTO_RESULT_OK on the leaf the body left. Communication does not resubmit that step. A command with no OK that reaches a leaf the actor has already left completes as a session-local status. Communication resubmits on the leaf the published cell names. That status is not a view result. The client and the agent do not see it.
 

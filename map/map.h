@@ -604,7 +604,7 @@ _Static_assert(PROTO_SCAFFOLD6_PREVIEW == 100u, "scaffold6 preview");
 #define PROTO_SCAFFOLD_MEM_VERSION 1u
 #define PROTO_SCAFFOLD_PAGE 4096u
 #define PROTO_SCAFFOLD_COPIES 3u
-#define PROTO_SCAFFOLD_WORKERS 3u
+#define PROTO_SCAFFOLD_WORKERS 16u
 #define PROTO_SCAFFOLD_LEAVES 16u
 
 typedef struct proto_scaffold_mem_hdr {
@@ -688,7 +688,7 @@ static inline void *proto_scaffold_image(void *base, uint32_t index, uint32_t wh
  * the memfd empty. Simulation initializes the locks.
  */
 #define PROTO_QUEUE_SLAB_MAGIC PROTO_FOURCC('Q', 'S', 'L', '6')
-#define PROTO_QUEUE_SLAB_VERSION 1u
+#define PROTO_QUEUE_SLAB_VERSION 2u
 
 typedef struct proto_worker_wake {
 	pthread_mutex_t mu;
