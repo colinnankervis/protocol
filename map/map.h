@@ -248,8 +248,13 @@ typedef struct proto_comp_hdr {
  */
 #define PROTO_MAP6_OBJECT_CAP 512u
 
-/* Result records kept for one published tick. */
+/* Result slots in the published cache. The live prefix is the
+ * newest applied results and can span later ticks. The ruleset
+ * drops the oldest once the prefix reaches this keep. Communication
+ * remembers one send per socket so a later tick does not repeat it.
+ */
 #define PROTO_MAP6_RESULT_CAP 512u
+#define PROTO_MAP6_RESULT_KEEP 64u
 
 /* Cache trailer header. proto_map6_pub[PROTO_MAP6_OBJECT_CAP]
  * follows, then proto_map6_result[PROTO_MAP6_RESULT_CAP], then
@@ -425,6 +430,7 @@ _Static_assert(sizeof(struct proto_map6_pub) == 88u, "map6 pub");
 _Static_assert(offsetof(struct proto_map6_pub, name) == 48u, "pub name");
 _Static_assert(offsetof(struct proto_map6_pub, agent_version) == 80u, "pub agent");
 _Static_assert(sizeof(struct proto_map6_result) == 120u, "map6 result");
+_Static_assert(PROTO_MAP6_RESULT_KEEP <= PROTO_MAP6_RESULT_CAP, "result keep");
 _Static_assert(offsetof(struct proto_map6_result, resume_token) == 40u,
 	       "map6 result token");
 _Static_assert(offsetof(struct proto_map6_result, world_version) == 104u,
