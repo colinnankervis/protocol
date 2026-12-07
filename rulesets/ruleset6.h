@@ -109,4 +109,11 @@ void ruleset6_cell_deny(void *state, const struct proto_action *slot);
  */
 int ruleset6_entity_ids(void *state, uint64_t *ids, uint32_t cap, uint32_t *n);
 
+/* Actors on the four rims. count[0] is north (y == side - 1),
+ * count[1] east (x == side - 1), count[2] south (y == 0),
+ * count[3] west (x == 0). A corner counts on both rims.
+ * A body with no position is not counted.
+ */
+void ruleset6_face_actors(void *state, uint32_t count[4]);
+
 #endif
