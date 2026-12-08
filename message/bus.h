@@ -73,7 +73,7 @@ typedef struct proto_msg_slot {
  * dest_id and source_id are login_id. source_slot is the
  * publishing communication session. nobj is the object count
  * that follows the cells. generation and sim_tick are the
- * published counters belief_merge stores.
+ * published counters from the stitched window.
  */
 typedef struct proto_msg_route {
 	uint32_t dest_type;
