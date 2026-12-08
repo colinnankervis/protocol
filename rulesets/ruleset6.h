@@ -49,6 +49,28 @@ void ruleset6_apply_capability(void *state, const struct proto_action *slot,
 int ruleset6_capability_verb(void *state, const struct proto_action *slot,
 			     const uint8_t *bytes, uint32_t nbytes,
 			     struct proto_action *out);
+
+/* 0 is a current move-to. *target is that object. Nothing is recorded.
+ * 1 is not a move-to. 2 is a move-to whose refusal is already recorded.
+ */
+int ruleset6_capability_move(void *state, const struct proto_action *slot,
+			     const uint8_t *bytes, uint32_t nbytes, uint64_t *target);
+
+/* Records code for a move-to. The action id stays the slot's. The
+ * token is copied from the capability text.
+ */
+void ruleset6_capability_finish(void *state, const struct proto_action *slot,
+				const uint8_t *bytes, uint32_t nbytes, uint16_t code);
+
+/* Fills one cardinal from a move-to. No record. 0 on success. */
+int ruleset6_capability_cardinal(const struct proto_action *slot, const uint8_t *bytes,
+				 uint32_t nbytes, uint16_t action, struct proto_action *out);
+
+/* 1 when local (x, y) can be entered. mover 0, or an id that is not
+ * on this leaf, does not keep its own cell open.
+ */
+int ruleset6_enterable(void *state, uint64_t mover, int32_t x, int32_t y);
+
 void ruleset6_drop_duplicate(void *state, const struct proto_action *slot);
 void ruleset6_take_scan(struct proto_scan_text *out);
 
