@@ -88,7 +88,8 @@ enum proto_view_type {
 	PROTO_VIEW_DESIRE = 25,
 	PROTO_VIEW_INSPECT = 26,
 	PROTO_VIEW_INSPECT_REQUEST = 27,
-	/* Scaffold geometry. The payload is proto_view_leaf_grid.
+	/* Scaffold geometry plus the store name. The payload is
+	 * proto_view_leaf_grid, then one length byte, then the name.
 	 * No actor id. Sent once, on the first non-zero generation.
 	 */
 	PROTO_VIEW_LEAF_GRID = 28
@@ -765,8 +766,11 @@ typedef struct proto_view_account {
 } proto_view_account;
 
 /* Scaffold leaf geometry. Index is ly * leaves_wide + lx.
- * live[] is reserved and sent as zero. The array is the whole
- * grid, not a delta. reserved is 0. This record has no actor_id.
+ * reserved is 0. world_gen stays at offset 8. The bytes after
+ * this struct are one uint8 length, 1 through PROTO_TEAM_NAME_MAX,
+ * then that many store-name bytes and no trailing NUL. nbytes is
+ * 17 plus the length. The name is one directory component.
+ * This record has no actor_id. One session carries one grid.
  */
 typedef struct proto_view_leaf_grid {
 	uint16_t leaves_wide;
@@ -774,7 +778,6 @@ typedef struct proto_view_leaf_grid {
 	uint16_t leaf_count;
 	uint16_t reserved;
 	uint64_t world_gen;
-	uint8_t live[PROTO_SCAFFOLD_LEAVES];
 } proto_view_leaf_grid;
 
 /* MAP_DELTA header. The payload is this struct, then
@@ -813,10 +816,29 @@ static inline int proto_team_name_ok(const uint8_t *bytes, uint8_t len)
 	}
 	return 1;
 }
-_Static_assert(sizeof(struct proto_view_leaf_grid) == 32u, "leaf grid");
+
+/* 1 when the bytes are one directory component. Length is 1 through
+ * PROTO_TEAM_NAME_MAX. '/' and an embedded NUL are rejected, as are
+ * "." and "..". Other bytes, including spaces, are a name.
+ */
+static inline int proto_store_name_ok(const uint8_t *bytes, uint8_t len)
+{
+	uint8_t i;
+
+	if (bytes == NULL || len == 0 || len > PROTO_TEAM_NAME_MAX)
+		return 0;
+	for (i = 0; i < len; i++) {
+		if (bytes[i] == '/' || bytes[i] == 0)
+			return 0;
+	}
+	if (len == 1 && bytes[0] == '.')
+		return 0;
+	if (len == 2 && bytes[0] == '.' && bytes[1] == '.')
+		return 0;
+	return 1;
+}
+_Static_assert(sizeof(struct proto_view_leaf_grid) == 16u, "leaf grid");
 _Static_assert(offsetof(struct proto_view_leaf_grid, world_gen) == 8u, "leaf grid world");
-_Static_assert(offsetof(struct proto_view_leaf_grid, live) == 16u, "leaf grid flags");
-_Static_assert(PROTO_SCAFFOLD_LEAVES == 16u, "leaf grid width");
 _Static_assert(sizeof(struct proto_view_map_delta) == 48u, "map delta");
 _Static_assert(offsetof(struct proto_view_map_delta, world_gen) == 0u, "map delta world");
 _Static_assert(offsetof(struct proto_view_map_delta, base_watermark) == 8u,
