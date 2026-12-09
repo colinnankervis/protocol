@@ -36,7 +36,7 @@ A socket message is a `proto_frame` (`common.h`) with magic `PROTO_VIEW_MAGIC` (
 
 `PROTO_VIEW_DESIRE` is 25, `PROTO_VIEW_INSPECT` is 26, and `PROTO_VIEW_INSPECT_REQUEST` is 27. Desire and inspect use `docs/architecture/desire-inspect.md`. The request uses `docs/architecture/inspect-request.md`.
 
-`PROTO_VIEW_LEAF_GRID` is 28. The payload is `proto_view_leaf_grid`, 32 bytes, and it has no actor id. `leaves_wide` and `side` are `uint16_t`, then `leaf_count` and `reserved` (0). `world_gen` is at offset 8. `live[16]` is at offset 16. The index is `ly * leaves_wide + lx`. `live[]` is reserved and sent as zero. The geometry is the scaffold grid. Communication sends the frame once, on the first observation whose `world_gen` is non-zero.
+`PROTO_VIEW_LEAF_GRID` is 28. The payload is `proto_view_leaf_grid`, 16 bytes, then one uint8 length and that many store-name bytes. It has no actor id. `leaves_wide` and `side` are `uint16_t`, then `leaf_count` and `reserved` (0). `world_gen` is at offset 8. The length is 1 through 64. The name has no trailing NUL and is one directory component: no `/`, no embedded NUL, and not `.` or `..`. nbytes is 17 plus the length. The index is `ly * leaves_wide + lx`. The geometry is the scaffold grid. One session carries one grid. Communication sends the frame once, on the first observation whose `world_gen` is non-zero.
 
 Types 21 and 22 are unused. `PROTO_VIEW_MAP_DELTA` is 23.
 

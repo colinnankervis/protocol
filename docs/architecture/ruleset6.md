@@ -33,7 +33,7 @@ The system channel carries no actor_id. `PROTO_VIEW_ACCOUNT` (type 20) is sent a
 
 `PROTO_VIEW_MAP_DELTA` (type 23) is a teammate window. It names `world_gen`. The payload is the header, then `proto_view6_window`, then the ops. An op list past `PROTO_DELTA_MAX` is split across further frames of the same type.
 
-`PROTO_VIEW_LEAF_GRID` (type 28) is the scaffold geometry, sent once on the first non-zero generation. `live[]` is zero.
+`PROTO_VIEW_LEAF_GRID` (type 28) is the scaffold geometry plus the store name, sent once on the first non-zero generation. The struct is 16 bytes. `reserved` is 0. A uint8 length and that many name bytes follow.
 
 `PROTO_VIEW_MAP` (`0x100`) is the client presentation command that opens the scrollable map. It is not a frame type, not an action, and it is not on the wire.
 
